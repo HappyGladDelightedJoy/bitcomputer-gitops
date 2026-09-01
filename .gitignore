@@ -1,0 +1,5 @@
+.DS_Store
+*.swp
+
+# 로컬에서 kustomize build 산출물을 두지 않는다.
+build/

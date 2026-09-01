@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: bitcomputer
+
+resources:
+  - ../../apps/spring-boot/base
+  # 나머지 서비스는 base 를 만들면서 여기에 추가한다.
+
+# **CI 봇이 고치는 유일한 자리다.**
+#
+# 앱 CI 가 이미지를 밀고 나면 여기 newTag 를 sha-<커밋7> 로 바꿔 커밋한다.
+# dev 는 자동, prod 는 PR 로 승격한다.
+#
+# Argo Image Updater 를 쓰지 않는 이유: 태그를 클러스터 쪽에서 바꾸면 Git 이
+# 배포 상태의 유일한 출처가 아니게 된다.
+images:
+  - name: ghcr.io/happygladdelightedjoy/spring-boot
+    newTag: sha-PLACEHOLDER

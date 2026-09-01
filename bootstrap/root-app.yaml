@@ -1,0 +1,42 @@
+# app-of-apps. **손으로 한 번만 적용한다.**
+#
+#   kubectl apply -f bootstrap/root-app.yaml
+#
+# 이후 ArgoCD 가 overlays/<env> 아래의 Application 들을 스스로 발견해 관리한다.
+# 여기서 env 를 고르는 것이 배포 환경을 정하는 유일한 지점이다.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  finalizers:
+    # 이 Application 을 지우면 딸린 Application 들도 함께 지운다.
+    # 없으면 root 만 사라지고 자식들이 고아로 남아, 아무도 관리하지 않는데
+    # 클러스터에는 계속 도는 상태가 된다.
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/HappyGladDelightedJoy/bitcomputer-gitops.git
+    targetRevision: main
+    # prod 로 바꾸는 것이 프로모션이다. dev 는 CI 봇이 태그를 자동으로 올리고,
+    # prod 는 PR 로 승격한다.
+    path: overlays/dev
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+
+  syncPolicy:
+    automated:
+      # 클러스터에서 손으로 고친 것을 되돌린다. GitOps 의 단방향성이 이걸로 선다.
+      selfHeal: true
+      # 매니페스트에서 사라진 자원을 클러스터에서도 지운다.
+      #
+      # **주의.** 경로를 잘못 잡으면 대량 삭제가 된다 - path 오타 하나로 모든
+      # Application 이 "매니페스트에 없음" 이 되기 때문이다. 처음 몇 번은
+      # prune 을 끄고 diff 를 눈으로 확인한 뒤 켜는 편이 안전하다.
+      prune: true
+    syncOptions:
+      - CreateNamespace=true
