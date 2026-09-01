@@ -1,0 +1,113 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: arangodb
+  namespace: bitcomputer
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: arangodb
+  ports:
+    - name: http
+      port: 8529
+      targetPort: 8529
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: arangodb
+  namespace: bitcomputer
+spec:
+  # 1 이어야 한다. EBS 는 ReadWriteOnce 라 두 파드가 같은 볼륨을 못 쓴다.
+  replicas: 1
+  strategy:
+    # 기본 RollingUpdate 는 새 파드를 먼저 띄우려 하는데, 옛 파드가 볼륨을
+    # 잡고 있어 영원히 Pending 이 된다. 갈아끼우려면 먼저 내려야 한다.
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: arangodb
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: arangodb
+    spec:
+      nodeSelector:
+        workload: general
+      containers:
+        - name: arangodb
+          image: arangodb:3.12
+          ports:
+            - name: http
+              containerPort: 8529
+          env:
+            - name: ARANGO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: bitcomputer-secrets
+                  key: ARANGO_ROOT_PASSWORD
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/arangodb3
+          readinessProbe:
+            httpGet:
+              path: /_api/version
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: arango-data
+---
+# compose 의 arango-init 에 해당한다. 두 데이터베이스를 만든다.
+#
+# **_system 이 아니라 이 둘을 쓴다.** prescription-api 는 bitcomputer_graph 를,
+# xraygraph 는 xray_graph_db 를 본다. 없으면 두 서비스가 기동 시 실패하는데,
+# 그 오류는 "인증 실패" 처럼 보인다.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: arango-init
+  namespace: bitcomputer
+spec:
+  ttlSecondsAfterFinished: 3600
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      nodeSelector:
+        workload: general
+      containers:
+        - name: init
+          image: arangodb:3.12
+          env:
+            - name: ARANGO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: bitcomputer-secrets
+                  key: ARANGO_PASSWORD
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              # 서버가 뜰 때까지 기다린다. Job 이 Deployment 보다 먼저 돌 수 있다.
+              until arangosh --server.endpoint tcp://arangodb:8529 \
+                    --server.password "$ARANGO_PASSWORD" \
+                    --javascript.execute-string 'db._version();' >/dev/null 2>&1; do
+                echo "arangodb 대기 중..."; sleep 5
+              done
+              arangosh --server.endpoint tcp://arangodb:8529 \
+                --server.password "$ARANGO_PASSWORD" \
+                --javascript.execute-string "
+                  ['bitcomputer_graph','xray_graph_db'].forEach(function(n){
+                    if (!db._databases().includes(n)) { db._createDatabase(n); print('created ' + n); }
+                    else { print('exists ' + n); }
+                  });"
