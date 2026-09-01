@@ -15,5 +15,5 @@ resources:
 # Argo Image Updater 를 쓰지 않는 이유: 태그를 클러스터 쪽에서 바꾸면 Git 이
 # 배포 상태의 유일한 출처가 아니게 된다.
 images:
-  - name: ghcr.io/happygladdelightedjoy/spring-boot
-    newTag: sha-PLACEHOLDER
+  - name: docker.io/cuhun/spring-boot
+    newTag: poc

@@ -27,5 +27,5 @@ patches:
         value: prod,dr
 
 images:
-  - name: ghcr.io/happygladdelightedjoy/spring-boot
-    newTag: sha-PLACEHOLDER
+  - name: docker.io/cuhun/spring-boot
+    newTag: poc

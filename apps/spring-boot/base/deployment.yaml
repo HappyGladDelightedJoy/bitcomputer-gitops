@@ -22,8 +22,12 @@ spec:
         - name: spring-boot
           # 태그는 overlay 가 덮는다. base 에는 절대 latest 를 두지 않는다 -
           # 덮이지 않았을 때 조용히 도는 것보다 못 뜨는 편이 낫다.
-          image: ghcr.io/happygladdelightedjoy/spring-boot:sha-PLACEHOLDER
-          imagePullPolicy: IfNotPresent
+          image: docker.io/cuhun/spring-boot:poc
+          # PoC 동안 태그가 가변(:poc)이라 Always 여야 한다. IfNotPresent 로 두면
+          # 새 이미지를 올려도 노드에 캐시된 옛 것이 계속 돈다 - 파드는 Running 이고
+          # 매니페스트도 그대로라 어디에서도 이상이 보이지 않는다.
+          # 불변 태그(sha-...)로 돌아가면 IfNotPresent 로 되돌린다.
+          imagePullPolicy: Always
 
           ports:
             - name: http
