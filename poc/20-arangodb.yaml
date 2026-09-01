@@ -37,6 +37,15 @@ spec:
       containers:
         - name: arangodb
           image: arangodb:3.12
+          # **이 플래그가 없으면 벡터 인덱스가 만들어지지 않는다.**
+          #
+          # 없어도 전부 정상으로 보인다 - 시딩은 202건 성공, /infer 는 200,
+          # 유사도 검색도 결과를 낸다. 실제로는 앱이 brute-force cosine 으로
+          # 내려가고 그 사실은 로그의 WARNING 에만 남는다. 응답에는 안 나오고
+          # 202건 규모에서는 성능 차이도 안 보여 화면으로는 못 잡는다.
+          #
+          # 기동 로그의 `vector_supported=True` 를 배포 확인 항목에 넣는다.
+          command: ["arangod", "--experimental-vector-index"]
           ports:
             - name: http
               containerPort: 8529

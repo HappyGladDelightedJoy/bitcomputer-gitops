@@ -110,6 +110,11 @@ EFS         fs-<...>
 **`10-config.yaml` — `MYSQL_USER`.** 로컬은 `root` 인데 RDS 는 `emr_admin` 이다.
 root 로 두면 접속 거부인데 오류 문구가 비밀번호 문제처럼 보인다.
 
+**`20-arangodb.yaml` — `--experimental-vector-index`.** 이 플래그가 없으면 벡터
+인덱스가 안 만들어지는데 **전부 정상으로 보인다** — 시딩 202건 성공, `/infer` 200,
+검색도 결과를 낸다. 실제로는 brute-force cosine 으로 내려가고 그 사실은 로그
+WARNING 에만 남는다. **기동 로그의 `vector_supported=True` 를 확인 항목에 넣는다.**
+
 **`40-gateway.yaml` — `targetType: ip`.** 명시하지 않으면 `instance` 로 추론되고,
 ClusterIP Service 라 ALB 가 아예 안 생긴다.
 
