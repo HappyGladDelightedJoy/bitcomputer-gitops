@@ -45,7 +45,19 @@ spec:
           # 202건 규모에서는 성능 차이도 안 보여 화면으로는 못 잡는다.
           #
           # 기동 로그의 `vector_supported=True` 를 배포 확인 항목에 넣는다.
-          command: ["arangod", "--experimental-vector-index"]
+          # **`command:` 가 아니라 `args:` 다.** command 는 이미지의 ENTRYPOINT 를
+          # 통째로 덮는다. arangodb 공식 이미지는 엔트리포인트 스크립트가
+          # ARANGO_ROOT_PASSWORD 를 읽어 root 비밀번호를 심는데, command 로
+          # arangod 를 직접 부르면 그 스크립트를 건너뛴다.
+          #
+          # 결과가 고약하다 - 서버는 정상 기동하고 로그도 "ready for business"
+          # 인데 **root 가 빈 비밀번호로 남는다.** 앱과 프로브는 설정한
+          # 비밀번호로 붙으려다 401 을 받고, 파드는 영원히 0/1 이다.
+          #
+          # 플래그 이름도 3.12 에서 바뀌었다:
+          #   '--experimental-vector-index has been renamed to '--vector-index'
+          # 아직 옛 이름도 받지만 경고가 나므로 새 이름을 쓴다.
+          args: ["arangod", "--vector-index"]
           ports:
             - name: http
               containerPort: 8529
@@ -58,11 +70,25 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/arangodb3
+          # **httpGet 을 쓰지 않는다.** ARANGO_ROOT_PASSWORD 가 설정되면
+          # `/_api/version` 이 401 을 낸다. httpGet 프로브는 자격증명을 못 싣고,
+          # 매니페스트에 Basic 헤더를 박으면 비밀번호가 평문으로 남는다.
+          #
+          # 증상이 고약하다 - 서버 로그는 "ready for business" 인데 파드는
+          # 영원히 0/1 이고, 이벤트를 열어야 401 이 보인다.
+          #
+          # 이미지에 curl 이 없어 arangosh 를 쓴다.
           readinessProbe:
-            httpGet:
-              path: /_api/version
-              port: http
-            periodSeconds: 10
+            exec:
+              command:
+                - sh
+                - -c
+                - 'arangosh --server.password "$ARANGO_ROOT_PASSWORD" --javascript.execute-string "db._version()" >/dev/null 2>&1'
+            # **timeoutSeconds 를 반드시 올린다.** 기본값은 1초인데 arangosh 는
+            # JS 런타임을 띄우느라 그보다 오래 걸린다. 1초로 두면
+            # "command timed out after 1s" 만 반복하며 영원히 Ready 가 안 된다.
+            timeoutSeconds: 10
+            periodSeconds: 15
             failureThreshold: 30
           resources:
             requests:
