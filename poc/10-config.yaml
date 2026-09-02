@@ -7,23 +7,23 @@ data:
   TZ: "UTC"
 
   # ── RDS ────────────────────────────────────────────────────────────────
-  MYSQL_HOST: "bitcomputer-poc.c00qruonptog.ap-northeast-2.rds.amazonaws.com"
+  MYSQL_HOST: "bitcomputer-poc.cpj9e6cfdv8h.ap-northeast-2.rds.amazonaws.com"
   MYSQL_PORT: "3306"
   MYSQL_DATABASE: "bitcomputer"
   # 로컬 compose 는 root 였다. RDS 는 마스터 사용자를 따로 두므로 이름이 다르다 -
   # 여기를 root 로 두면 접속이 거부되는데, 오류 문구는 비밀번호 문제처럼 보인다.
-  MYSQL_USER: "emr_admin"
+  MYSQL_USER: "admin"
 
   # ── ElastiCache ────────────────────────────────────────────────────────
-  REDIS_HOST: "bitcomputer-poc.sbdgls.0001.apn2.cache.amazonaws.com"
+  REDIS_HOST: "bitcomputer-poc.qy1mop.0001.apn2.cache.amazonaws.com"
   REDIS_PORT: "6379"
 
   # ── AmazonMQ ───────────────────────────────────────────────────────────
   #
   # **5671 이고 TLS 다.** AmazonMQ 는 평문 5672 를 열지 않는다.
-  RABBITMQ_HOST: "b-a08a6c39-ab7f-47bd-bdd3-0fa109d4f2a3.mq.ap-northeast-2.on.aws"
+  RABBITMQ_HOST: "b-a9786d31-824f-444c-aaa0-319101a3bb5f.mq.ap-northeast-2.on.aws"
   RABBITMQ_PORT: "5671"
-  RABBITMQ_USERNAME: "emradmin"
+  RABBITMQ_USERNAME: "bitcomputer"
   # 파이썬 컨슈머용(validation-agent). 이 값이 없으면 pika 가 평문으로 붙으려다
   # 실패하는데, 그 오류는 "브로커가 없다" 와 구별되지 않는다.
   RABBITMQ_SSL_ENABLED: "true"
@@ -31,8 +31,8 @@ data:
   # spring.rabbitmq.ssl.enabled 로 받아 준다 - 코드 수정이 필요 없다.
   SPRING_RABBITMQ_SSL_ENABLED: "true"
   SPRING_RABBITMQ_PORT: "5671"
-  SPRING_RABBITMQ_HOST: "b-a08a6c39-ab7f-47bd-bdd3-0fa109d4f2a3.mq.ap-northeast-2.on.aws"
-  SPRING_RABBITMQ_USERNAME: "emradmin"
+  SPRING_RABBITMQ_HOST: "b-a9786d31-824f-444c-aaa0-319101a3bb5f.mq.ap-northeast-2.on.aws"
+  SPRING_RABBITMQ_USERNAME: "bitcomputer"
   VALIDATION_RABBITMQ_REQUEST_QUEUE: "validation.prescription.request"
   VALIDATION_RABBITMQ_RESULT_QUEUE: "validation.prescription.result"
   VALIDATION_SCHEDULER_ENABLED: "false"
