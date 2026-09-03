@@ -1,0 +1,37 @@
+# app-of-apps 의 진짜 몸통. bootstrap/root-app.yaml 은 이 파일과 내용이 같다 —
+# 최초 1회는 손으로 적용하고(부팅), 그 뒤로는 ArgoCD 가 이 경로(argocd/)를 스스로
+# sync 하면서 **자기 자신을 포함해** 여기 있는 Application 들을 관리한다.
+#
+# source.path 가 "argocd" 인 이유가 이것이다 — 이 파일 자체도 argocd/ 안에 있으므로
+# root Application 은 자기 자신의 변경도 git 에서 읽어 반영한다(self-management).
+# bootstrap/root-app.yaml 은 root 가 죽었을 때 되살리는 비상용 사본으로 남긴다.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  finalizers:
+    # root 를 지우면 딸린 Application 들도 함께 지운다. 없으면 root 만 사라지고
+    # platform-*, bitcomputer 가 고아로 남아 아무도 관리하지 않는데 클러스터에는
+    # 계속 도는 상태가 된다.
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/HappyGladDelightedJoy/bitcomputer-gitops.git
+    targetRevision: main
+    path: argocd
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+
+  syncPolicy:
+    automated:
+      # 클러스터에서 손으로 고친 것을 되돌린다. GitOps 의 단방향성이 이걸로 선다.
+      selfHeal: true
+      # argocd/ 에서 사라진 Application 은 클러스터에서도 지운다.
+      prune: true
+    syncOptions:
+      - CreateNamespace=true
