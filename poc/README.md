@@ -133,3 +133,24 @@ eksctl delete cluster -f cluster.yaml    # infra 레포 eksctl/
 
 **순서가 중요하다.** ALB 가 살아 있는 채로 VPC 를 지우면 ENI 의존 때문에 오래
 매달린 뒤 실패한다.
+
+---
+
+## 2026-09-03 갱신
+
+`00-base.yaml` `10-config.yaml` `20-arangodb.yaml` `30-apps.yaml` `40-gateway.yaml`
+`50-seed-jobs.yaml` 을 오늘 실제로 클러스터에 돈 형상으로 다시 받았다. 위 본문은
+2026-09-01 시점 서술이라 아래와 차이가 난다.
+
+- **이미지가 Docker Hub 개인 계정이 아니라 ECR 에서 온다.** 전부
+  `987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/*` 다. 위 "이미지 태그
+  규칙" 절의 `docker.io/cuhun/...` 는 그 시점 서술로 남겨 두고 여기서 정정한다.
+- **`llm-gateway` 가 IRSA + Bedrock Converse 로 실제 추론을 돈다.** `LLM_PROVIDER`
+  가 `stub` 이 아니라 `real` 이고, 업스트림은 `bedrock-converse`(서울 리전에
+  `/openai/v1` 경로가 없어 OpenAI 호환 표면을 못 쓴다). SA 자격증명은 시크릿이
+  아니라 IRSA 로 온다 — `30-apps.yaml` 의 `serviceAccountName: llm-gateway` 참고.
+- **ArangoDB 이미지도 ECR 미러다** (`emr/mirror/arangodb:3.12`, Docker Hub 원본이
+  아니다).
+- **서비스별 `TargetGroupConfiguration` 이 헬스체크 경로를 각각 지정한다**
+  (`40-gateway.yaml`) — 기본 `/` 로 두면 spring-boot 는 401, xraygraph 는 404 를
+  내 타깃이 계속 unhealthy 로 남는다.

@@ -91,3 +91,50 @@ spec:
       backendRefs:
         - name: frontend
           port: 3000
+---
+# **서비스별 헬스체크 경로.** 기본은 `/` 인데 spring-boot 는 인증이 걸려 401,
+# xraygraph 는 404 를 낸다. 그러면 타깃이 unhealthy 로 남고, ALB 는 타깃이
+# 전부 unhealthy 일 때 fail-open 으로 아무 데나 보내므로 **화면은 되는데
+# 헬스는 빨간** 상태가 된다(2026-09-03 PoC). 이 상태에서는 파드가 하나 죽어도
+# ALB 가 그쪽으로 계속 보낸다 - 헬스체크가 하는 일이 없어진다.
+apiVersion: gateway.k8s.aws/v1
+kind: TargetGroupConfiguration
+metadata:
+  name: spring-boot-tgc
+  namespace: bitcomputer
+spec:
+  targetReference:
+    kind: Service
+    name: spring-boot
+  defaultConfiguration:
+    targetType: ip
+    healthCheckConfig:
+      healthCheckPath: /actuator/health
+---
+apiVersion: gateway.k8s.aws/v1
+kind: TargetGroupConfiguration
+metadata:
+  name: xraygraph-tgc
+  namespace: bitcomputer
+spec:
+  targetReference:
+    kind: Service
+    name: xraygraph
+  defaultConfiguration:
+    targetType: ip
+    healthCheckConfig:
+      healthCheckPath: /health
+---
+apiVersion: gateway.k8s.aws/v1
+kind: TargetGroupConfiguration
+metadata:
+  name: frontend-tgc
+  namespace: bitcomputer
+spec:
+  targetReference:
+    kind: Service
+    name: frontend
+  defaultConfiguration:
+    targetType: ip
+    healthCheckConfig:
+      healthCheckPath: /healthz

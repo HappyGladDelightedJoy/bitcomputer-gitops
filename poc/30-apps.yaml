@@ -21,10 +21,19 @@ spec:
   template:
     metadata: { labels: { app.kubernetes.io/name: llm-gateway } }
     spec:
+      # Bedrock 을 SigV4 로 부른다. 이 SA 에 IRSA 가 붙어 있어 자격증명이
+      # 기본 체인에서 온다 - 시크릿에 AWS 키를 두지 않는다.
+      #
+      # **SA 는 eksctl 이 만든다**(infra 의 cluster-poc.yaml). 신뢰 정책에
+      # 클러스터의 OIDC 공급자 URL 이 들어가는데 그 값은 클러스터가 생긴
+      # 뒤에야 알 수 있어서다. 여기서는 이름만 참조한다.
+      #
+      # 이 SA 가 없으면 파드는 뜨지만 Bedrock 호출이 자격증명 없음으로 실패한다.
+      serviceAccountName: llm-gateway
       nodeSelector: { workload: general }
       containers:
         - name: llm-gateway
-          image: docker.io/cuhun/llm-gateway:poc
+          image: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/llm-gateway:poc
           imagePullPolicy: Always
           ports: [{ name: http, containerPort: 8003 }]
           envFrom:
@@ -58,7 +67,7 @@ spec:
       nodeSelector: { workload: general }
       containers:
         - name: prescription-api
-          image: docker.io/cuhun/prescription:poc
+          image: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/prescription:poc
           imagePullPolicy: Always
           command: ["python", "-m", "uvicorn", "prescription_api:app", "--host", "0.0.0.0", "--port", "8001"]
           ports: [{ name: http, containerPort: 8001 }]
@@ -94,7 +103,7 @@ spec:
       nodeSelector: { workload: general }
       containers:
         - name: certificate-api
-          image: docker.io/cuhun/prescription:poc
+          image: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/prescription:poc
           imagePullPolicy: Always
           command: ["python", "-m", "uvicorn", "certificate_api:app", "--host", "0.0.0.0", "--port", "5001"]
           ports: [{ name: http, containerPort: 5001 }]
@@ -130,7 +139,7 @@ spec:
       nodeSelector: { workload: general }
       containers:
         - name: validation-agent
-          image: docker.io/cuhun/validation-agent:poc
+          image: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/validation-agent:poc
           imagePullPolicy: Always
           ports: [{ name: http, containerPort: 8002 }]
           envFrom:
@@ -171,7 +180,7 @@ spec:
           effect: NoSchedule
       containers:
         - name: flask-radiology
-          image: docker.io/cuhun/flask-radiology:poc
+          image: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/flask-radiology:poc
           imagePullPolicy: Always
           ports: [{ name: http, containerPort: 5000 }]
           envFrom:
@@ -226,7 +235,7 @@ spec:
         # AI_BackEnd 루트로 보고 거기서 config.py / model_loader.py 를 강제로
         # 로드한다. 가중치 디렉터리만 넣으면 "AI_BackEnd/config.py not found" 다.
         - name: squid-loader
-          image: docker.io/cuhun/flask-radiology:poc
+          image: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/flask-radiology:poc
           imagePullPolicy: Always
           command: ["sh", "-c", "cp -r /app/AI_BackEnd/. /weights/ && ls /weights/squid_exp1_256_mask"]
           volumeMounts:
@@ -234,7 +243,7 @@ spec:
               mountPath: /weights
       containers:
         - name: xraygraph
-          image: docker.io/cuhun/xraygraph:poc
+          image: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/xraygraph:poc
           imagePullPolicy: Always
           command: ["sh", "-c", "python scripts/init_db.py && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
           ports: [{ name: http, containerPort: 8000 }]
@@ -280,7 +289,7 @@ spec:
       nodeSelector: { workload: general }
       containers:
         - name: spring-boot
-          image: docker.io/cuhun/spring-boot:poc
+          image: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/spring-boot:poc
           imagePullPolicy: Always
           ports: [{ name: http, containerPort: 8080 }]
           envFrom:
@@ -327,7 +336,7 @@ spec:
       nodeSelector: { workload: general }
       containers:
         - name: frontend
-          image: docker.io/cuhun/frontend:poc
+          image: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/frontend:poc
           imagePullPolicy: Always
           ports: [{ name: http, containerPort: 3000 }]
           readinessProbe:

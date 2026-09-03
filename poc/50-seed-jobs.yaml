@@ -24,7 +24,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: seeder
-          image: cuhun/seeder:poc
+          image: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/seeder:poc
           imagePullPolicy: Always
           env:
             # DR 로 띄울 때는 그래프가 없으므로 0 으로 끈다.
@@ -69,7 +69,7 @@ spec:
           effect: NoSchedule
       containers:
         - name: seed-xray
-          image: cuhun/xraygraph:poc
+          image: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/xraygraph:poc
           imagePullPolicy: Always
           command:
             - sh

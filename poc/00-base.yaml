@@ -29,7 +29,7 @@ metadata:
 provisioner: efs.csi.aws.com
 parameters:
   provisioningMode: efs-ap
-  fileSystemId: fs-0a8c60bcb879620f6
+  fileSystemId: fs-0b8f054efecd029ee
   directoryPerms: "755"
 reclaimPolicy: Delete
 volumeBindingMode: Immediate

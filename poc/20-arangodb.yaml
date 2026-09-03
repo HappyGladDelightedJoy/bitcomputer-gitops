@@ -36,7 +36,7 @@ spec:
         workload: general
       containers:
         - name: arangodb
-          image: arangodb:3.12
+          image: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/arangodb:3.12
           # **이 플래그가 없으면 벡터 인덱스가 만들어지지 않는다.**
           #
           # 없어도 전부 정상으로 보인다 - 시딩은 202건 성공, /infer 는 200,
@@ -121,7 +121,7 @@ spec:
         workload: general
       containers:
         - name: init
-          image: arangodb:3.12
+          image: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/arangodb:3.12
           env:
             - name: ARANGO_PASSWORD
               valueFrom:
