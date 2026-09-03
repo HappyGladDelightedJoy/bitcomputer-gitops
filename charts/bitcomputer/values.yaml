@@ -1,7 +1,6 @@
 # bitcomputer 차트 기본값. **prod 목표 형상이다.**
 #
-# 지금 클러스터를 그대로 재현하려면 -f values-poc.yaml 을 더 준다. GCP DR(AI 없는
-# 3-tier)은 -f values-gcp-dr.yaml. envs/prod/values.yaml 은 여기 값 중 테라폼
+# GCP DR(AI 없는 3-tier)은 -f values-gcp-dr.yaml. envs/prod/values.yaml 은 여기 값 중 테라폼
 # output 과 이미지 태그만 다시 덮는다(ArgoCD 가 그 파일을 읽는다).
 
 global:
@@ -9,7 +8,7 @@ global:
   # 이 레지스트리 아래에 있다고 가정한다(bitcomputer.image 헬퍼 참고).
   registry: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com
   # sha 태그는 불변이라 다시 당길 이유가 없다. PoC 는 :poc 가 가변이라 Always 를
-  # 썼다(values-poc.yaml 참고) - prod 는 그 대가를 치를 필요가 없다.
+  # 썼다 - prod 는 그 대가를 치를 필요가 없다.
   imagePullPolicy: IfNotPresent
 
 ai:
@@ -18,7 +17,7 @@ ai:
   # frontend 만 남는다 - GCP DR 형상(values-gcp-dr.yaml)이 이 스위치 하나다.
   enabled: true
 
-# ConfigMap 전체 키. 값은 poc/10-config.yaml 에서 그대로 가져왔다. 호스트류
+# ConfigMap 전체 키. 값은 PoC(2026-09-03) ConfigMap 실측값 그대로다. 호스트류
 # (MYSQL_HOST · REDIS_HOST · RABBITMQ_HOST · SPRING_RABBITMQ_HOST)만 비워 두고
 # envs/prod/values.yaml 이 테라폼 output 으로 채운다 - 그 값은 환경마다 다르고
 # 계약 밖(테라폼 쪽) 이라서다.
@@ -202,8 +201,8 @@ gateway:
 
 serviceAccounts:
   llmGateway:
-    # true 면 serviceaccounts.yaml 이 SA 를 만든다. PoC 는 eksctl 이 이미
-    # 만들어 두었으므로 values-poc.yaml 에서 false 로 끈다.
+    # true 면 serviceaccounts.yaml 이 SA 를 만든다. PoC 는 eksctl 이 만든 SA 를
+    # 썼다. prod 는 차트가 만든다.
     create: true
     # IRSA 역할 ARN. 테라폼(eksctl serviceAccounts 블록)이 만든다.
     roleArn: ""
@@ -223,7 +222,7 @@ seed:
     # (xraygraph 이미지 자체가 없어서다).
     enabled: true
 
-# 8개 앱. resources·probes·포트·command 는 poc/30-apps.yaml 실측값 그대로다.
+# 8개 앱. resources·probes·포트·command 는 PoC(2026-09-03) 실측값 그대로다.
 # autoscaling.max 가 1 을 넘는 앱은 apps.yaml 이 HPA 를 만들고 replicas 를
 # 적지 않는다(_app.tpl 참고) - 지금은 전부 1을 넘는다.
 #

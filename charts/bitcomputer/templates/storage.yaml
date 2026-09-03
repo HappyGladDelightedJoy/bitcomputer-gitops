@@ -16,7 +16,7 @@ reclaimPolicy: Delete
 allowVolumeExpansion: true
 # **WaitForFirstConsumer 여야 한다.** Immediate 로 두면 스케줄러가 파드를 어디에
 # 둘지 정하기 전에 볼륨이 임의 AZ 에 만들어지고, 파드가 다른 AZ 로 가면 영원히
-# Pending 이 된다 - 이벤트를 봐야만 알 수 있다(poc/00-base.yaml 원본 주석).
+# Pending 이 된다 - 이벤트를 봐야만 알 수 있다(PoC 에서 겪은 것).
 volumeBindingMode: WaitForFirstConsumer
 ---
 apiVersion: storage.k8s.io/v1

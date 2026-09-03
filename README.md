@@ -35,7 +35,6 @@ kustomize overlay 뼈대(`apps/` `overlays/`)는 걷어냈다. 이제 이 레포
 charts/bitcomputer/          BitComputer 앱 전체를 담은 Helm 차트
   Chart.yaml
   values.yaml                 기본값 = prod 목표 형상
-  values-poc.yaml              지금 클러스터를 그대로 재현
   values-gcp-dr.yaml            GCP 3-tier DR (AI 없음)
   templates/
     _helpers.tpl               이름·라벨 헬퍼
@@ -56,13 +55,12 @@ argocd/                       app-of-apps + 각 Application 정의. 별도 작�
 bootstrap/                    ArgoCD 자체를 손으로 한 번 설치하는 값·app-of-apps
 scripts/                      mirror-images.sh 등 운영 스크립트. 별도 작업
 .github/workflows/chart.yml   lint · template · kubeconform, 태그 push 시 차트 패키징
-poc/                          2026-09-01~03 에 EKS 위에서 실제로 돌린 순수 매니페스트
 README.md                     이 파일
 ```
 
 **`platform/` `argocd/` `scripts/` 는 이 브랜치의 다른 작업 범위다.** 위 트리는
 목표 형상 전체(설계 문서 2.1 절)를 보여주기 위해 적어 두었을 뿐, 지금 이
-커밋에는 `charts/` `envs/` `.github/workflows/chart.yml` `poc/` 만 있다.
+커밋에는 `charts/` `envs/` `.github/workflows/chart.yml` 만 있다.
 
 ---
 
@@ -89,28 +87,25 @@ README.md                     이 파일
 
 ---
 
-## 차트가 지금 클러스터와 같은 것을 렌더하는지 확인하는 법
+## 차트 검증
 
 ```bash
 helm lint charts/bitcomputer
-helm lint charts/bitcomputer -f charts/bitcomputer/values-poc.yaml
 helm lint charts/bitcomputer -f charts/bitcomputer/values-gcp-dr.yaml
-
-helm template t charts/bitcomputer -f charts/bitcomputer/values-poc.yaml > poc-render.yaml
-diff <(grep -E '^kind:|^  name:' poc-render.yaml | sort) \
-     <(grep -E '^kind:|^  name:' poc/*.yaml | sort)
+helm template t charts/bitcomputer > prod-render.yaml
 ```
 
-`values-poc.yaml` 렌더와 `poc/*.yaml` 은 리소스 종류·이름·이미지·포트·프로브·
-볼륨이 같다. 다른 점은 의도한 것들이다.
+차트는 2026-09-01~03 EKS PoC 에서 실제로 돌린 매니페스트를 옮긴 것이다. PoC
+클러스터와 그 매니페스트(`poc/`, `values-poc.yaml`)는 검증을 마치고 지웠다.
+PoC 형상과 의도적으로 다른 점만 남긴다.
 
 | 다른 점 | 이유 |
 |---|---|
 | `Namespace` 가 차트에 없다 | 차트는 네임스페이스를 만들지 않는다 - `helm install -n bitcomputer --create-namespace` 또는 ArgoCD 의 `CreateNamespace=true` 가 만든다 |
-| `HorizontalPodAutoscaler` 8개가 새로 생긴다 | poc 는 고정 replicas 였다. 설계 문서 0 절 "파드 스케일 - HPA CPU 70%" |
+| `HorizontalPodAutoscaler` 8개 | PoC 는 고정 replicas 였다. 설계 문서 0 절 "파드 스케일 - HPA CPU 70%" |
 | `xray-storage` 가 gp3(RWO) 가 아니라 efs(RWX) 다 | xraygraph 를 2개까지 늘리려는 설계 결정. `storage.yaml` 주석 참고 |
 | 모든 자원에 `app.kubernetes.io/part-of` `app.kubernetes.io/managed-by` 라벨이 붙는다 | `app.kubernetes.io/name` 은 selector 라 그대로 두고(불변 필드), 나머지 라벨만 늘렸다 - `_helpers.tpl` 참고 |
-| `ServiceAccount llm-gateway` 가 없다(poc 렌더) | eksctl 이 이미 만들어 둔 것을 쓴다(`values-poc.yaml` 의 `serviceAccounts.llmGateway.create: false`) |
+| `ServiceAccount llm-gateway` 를 차트가 만든다 | PoC 는 eksctl 이 만든 SA 를 썼다. prod 는 `envs/prod/values.yaml` 의 roleArn 을 annotation 에 건다 |
 
 ---
 

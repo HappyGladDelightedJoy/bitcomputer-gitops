@@ -21,10 +21,10 @@
 {{/*
 선택자 라벨. app.kubernetes.io/name 하나뿐이다.
 
-**늘리면 안 된다.** 지금 poc/30-apps.yaml · poc/20-arangodb.yaml 의 Deployment
-selector 가 이 라벨 하나로 되어 있다. Service·Deployment.spec.selector 는
-Kubernetes 에서 불변 필드라, 여기에 라벨을 하나라도 더 붙이면 poc 매니페스트
-위에 이 차트로 helm upgrade 할 때 selector 불일치로 실패하거나(Deployment) 기존
+**늘리면 안 된다.** PoC 매니페스트의 Deployment selector 가 이 라벨 하나로
+되어 있었고 차트도 그대로 잇는다. Service·Deployment.spec.selector 는
+Kubernetes 에서 불변 필드라, 여기에 라벨을 하나라도 더 붙이면 이미 배포된 릴리스
+위에 helm upgrade 할 때 selector 불일치로 실패하거나(Deployment) 기존
 파드를 못 찾아 새로 띄우면서 다운타임이 생긴다(Service). 추가 라벨은 반드시
 bitcomputer.labels 쪽에만 붙인다.
 
