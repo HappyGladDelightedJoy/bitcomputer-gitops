@@ -1,0 +1,39 @@
+# 애플리케이션 본체. 소스가 둘이다 — 차트는 OCI 레지스트리에서, values 는 이
+# 레포의 envs/prod/values.yaml 에서 온다. 이렇게 나누는 이유는 태그 승격
+# 흐름을 분리하기 위해서다: 차트 버전(구조)은 chart-v* 태그로 올리고, 이미지
+# 태그·환경값은 이 레포에 커밋 하나로 바로 반영된다 — 차트를 다시 패키징할
+# 필요가 없다.
+#
+# `$values` 는 두 번째 source 의 별칭이다(ref: values). helm.valueFiles 안에서
+# 그 별칭으로 파일 경로를 가리킨다 — ArgoCD 의 multi-source Helm 값 참조 문법.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: bitcomputer
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+
+  sources:
+    - repoURL: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/charts
+      chart: bitcomputer
+      targetRevision: 0.1.0
+      helm:
+        valueFiles:
+          - $values/envs/prod/values.yaml
+    - repoURL: https://github.com/HappyGladDelightedJoy/bitcomputer-gitops.git
+      targetRevision: main
+      ref: values
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: bitcomputer
+
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+    syncOptions:
+      - CreateNamespace=true
