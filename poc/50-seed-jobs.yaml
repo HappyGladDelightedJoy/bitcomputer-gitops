@@ -1,0 +1,86 @@
+# 일회성 데이터 적재.
+#
+# **멱등이다.** 이미 들어 있으면 건너뛰고 0 으로 끝나므로 ArgoCD 가 재동기화하거나
+# Job 이 재시도돼도 안전하다. 부분 적재 상태면 실패로 끝낸다 - "조금 들어갔다" 를
+# 성공으로 보고하면 화면은 도는데 데이터가 비는 상태가 만들어진다.
+#
+# 순서가 있다. seed-data 가 먼저 끝나야 seed-xray 가 의미를 갖는 것은 아니지만,
+# 둘 다 ArangoDB 를 쓰므로 동시에 돌려도 서로 다른 DB 라 충돌하지 않는다.
+#
+# 다시 돌리려면 Job 을 지우고 다시 apply 한다:
+#   kubectl -n bitcomputer delete job seed-data seed-xray
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed-data
+  namespace: bitcomputer
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: seeder
+          image: cuhun/seeder:poc
+          imagePullPolicy: Always
+          env:
+            # DR 로 띄울 때는 그래프가 없으므로 0 으로 끈다.
+            - { name: SEED_MASTER, value: "1" }
+            - { name: SEED_GRAPH,  value: "1" }
+            - { name: ARANGO_HOST, value: "arangodb" }
+            - { name: ARANGO_PORT, value: "8529" }
+            - { name: ARANGO_USER, value: "root" }
+            - name: ARANGO_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: bitcomputer-secrets, key: ARANGO_ROOT_PASSWORD }
+          envFrom:
+            - configMapRef: { name: bitcomputer-config }
+            - secretRef: { name: bitcomputer-secrets }
+          resources:
+            requests: { cpu: 200m, memory: 1Gi }
+            limits: { memory: 2Gi }
+---
+# X-ray 코퍼스. 임베딩 계산에 torch 모델이 필요해 xraygraph 이미지에서 돈다.
+#
+# 시더가 끝나면 벡터 인덱스를 만든다(rebuild=True). 순서가 중요하다 - 빈
+# 컬렉션에 만든 벡터 인덱스는 AQL 이 쓰지 못하는데 생성은 성공한 것처럼 보인다.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed-xray
+  namespace: bitcomputer
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        workload: ai
+      tolerations:
+        - key: workload
+          operator: Equal
+          value: ai
+          effect: NoSchedule
+      containers:
+        - name: seed-xray
+          image: cuhun/xraygraph:poc
+          imagePullPolicy: Always
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              python scripts/init_db.py
+              python scripts/seed_chexpert.py --split valid --frontal-only
+          envFrom:
+            - configMapRef: { name: bitcomputer-config }
+            - secretRef: { name: bitcomputer-secrets }
+          resources:
+            requests: { cpu: "1", memory: 3Gi }
+            limits: { memory: 6Gi }
