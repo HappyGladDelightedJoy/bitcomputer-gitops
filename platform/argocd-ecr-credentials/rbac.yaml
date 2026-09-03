@@ -1,0 +1,35 @@
+# CronJob 이 argocd 네임스페이스의 두 repository secret 을 패치할 수 있는
+# 최소 권한. get 이 있어야 PATCH 대상이 이미 있는지 확인·비교할 수 있고,
+# create 는 최초 부트스트랩(scripts/bootstrap-argocd-ecr-secret.sh 를 놓쳤을 때)
+# 자기 복구용이다. list/watch 는 주지 않는다 — 이 두 이름만 건드리면 된다.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: argocd-ecr-credentials
+  namespace: argocd
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["ecr-mirror-repo", "ecr-charts-repo"]
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    # create 는 resourceNames 로 좁힐 수 없다(K8s RBAC 는 생성 시점에 이름이
+    # 아직 없는 요청에는 resourceNames 필터를 적용하지 않는다) — 그래서 이
+    # 규칙만 네임스페이스 전체 secrets 에 대한 create 가 된다. 스크립트 자체는
+    # ecr-mirror-repo·ecr-charts-repo 두 이름만 만든다.
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: argocd-ecr-credentials
+  namespace: argocd
+subjects:
+  - kind: ServiceAccount
+    name: argocd-ecr-credentials
+    namespace: argocd
+roleRef:
+  kind: Role
+  name: argocd-ecr-credentials
+  apiGroup: rbac.authorization.k8s.io

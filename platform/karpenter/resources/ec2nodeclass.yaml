@@ -1,0 +1,40 @@
+# Karpenter 가 general·ai NodePool 용으로 띄우는 노드의 공통 틀.
+#
+# instanceProfile 을 쓰지 role 을 쓰지 않는다 — role 을 쓰면 컨트롤러가 런타임에
+# iam:CreateInstanceProfile 등을 직접 호출해 인스턴스 프로파일을 만드는데, 이
+# 클러스터는 VPC 엔드포인트 목록에 iam 이 없어(15-vpc-endpoints, IAM 은 NAT 없이
+# 닿을 방법이 없다) 그 호출이 실패한다. 테라폼 modules/45-karpenter/30-node-role.tf
+# 가 인스턴스 프로파일을 미리 만들어 두고, 여기서는 그 이름만 참조한다.
+apiVersion: karpenter.k8s.aws/v1
+kind: EC2NodeClass
+metadata:
+  name: default
+spec:
+  amiSelectorTerms:
+    - alias: al2023@latest
+  # 테라폼 modules/45-karpenter/30-node-role.tf 의 인스턴스 프로파일 이름과 같다.
+  instanceProfile: emr-platform-prod-karpenter-node
+  subnetSelectorTerms:
+    # modules/10-network 가 private_app 서브넷에 이 태그를 단다(설계 계약 1.2절).
+    - tags:
+        karpenter.sh/discovery: emr-platform-prod
+  securityGroupSelectorTerms:
+    # eksctl 이 클러스터를 만들 때 자동 생성하는 "cluster security group" 에
+    # eksctl 자신이 이 태그를 붙인다(EKS 클러스터 보안그룹은 노드가 컨트롤
+    # 플레인과 통신하는 데 필요한 규칙을 이미 갖고 있어 Karpenter 문서가 재사용을
+    # 권장한다). eksctl 버전에 따라 태그가 안 붙는 경우가 있으므로, sync 후
+    # `aws ec2 describe-security-groups --filters
+    # Name=tag:karpenter.sh/discovery,Values=emr-platform-prod` 로 실제로 걸리는
+    # SG 가 있는지 반드시 확인한다. 없으면 클러스터 SG 에 태그를 손으로 추가한다.
+    - tags:
+        karpenter.sh/discovery: emr-platform-prod
+  metadataOptions:
+    httpTokens: required
+    httpPutResponseHopLimit: 2
+  blockDeviceMappings:
+    - rootVolume: true
+      ebs:
+        volumeSize: 30Gi
+        volumeType: gp3
+        encrypted: true
+        deleteOnTermination: true
