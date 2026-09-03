@@ -49,18 +49,14 @@ charts/bitcomputer/          BitComputer 앱 전체를 담은 Helm 차트
     seed-jobs.yaml
     serviceaccounts.yaml
 envs/prod/values.yaml         테라폼 output 값 + 이미지 태그. ArgoCD multi-source 가 읽는다
-platform/                     클러스터 플랫폼 컴포넌트(Gateway API CRD·LBC·ESO·
-                               metrics-server·Karpenter·ECR 자격증명 갱신). 별도 작업
-argocd/                       app-of-apps + 각 Application 정의. 별도 작업
+platform/                     클러스터 플랫폼 컴포넌트 중 raw 매니페스트(Gateway API CRD·
+                               ClusterSecretStore·Karpenter NodePool·ECR 자격증명 CronJob)
+argocd/                       app-of-apps + 각 Application 정의
 bootstrap/                    ArgoCD 자체를 손으로 한 번 설치하는 값·app-of-apps
-scripts/                      mirror-images.sh 등 운영 스크립트. 별도 작업
+scripts/                      mirror-images.sh · bootstrap-argocd-ecr-secret.sh
 .github/workflows/chart.yml   lint · template · kubeconform, 태그 push 시 차트 패키징
 README.md                     이 파일
 ```
-
-**`platform/` `argocd/` `scripts/` 는 이 브랜치의 다른 작업 범위다.** 위 트리는
-목표 형상 전체(설계 문서 2.1 절)를 보여주기 위해 적어 두었을 뿐, 지금 이
-커밋에는 `charts/` `envs/` `.github/workflows/chart.yml` 만 있다.
 
 ---
 

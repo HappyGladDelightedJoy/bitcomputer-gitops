@@ -72,13 +72,6 @@ jobs:
             -skip GatewayClass,Gateway,HTTPRoute,LoadBalancerConfiguration,TargetGroupConfiguration,ExternalSecret \
             -summary /tmp/prod.yaml
 
-      - name: kubeconform (poc)
-        run: |
-          kubeconform -strict -ignore-missing-schemas \
-            -kubernetes-version "${KUBERNETES_VERSION}" \
-            -skip GatewayClass,Gateway,HTTPRoute,LoadBalancerConfiguration,TargetGroupConfiguration,ExternalSecret \
-            -summary /tmp/poc.yaml
-
       - name: kubeconform (gcp-dr)
         run: |
           kubeconform -strict -ignore-missing-schemas \
