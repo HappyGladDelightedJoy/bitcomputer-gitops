@@ -1,0 +1,93 @@
+{{/*
+일회성 데이터 적재. PostSync 훅이라 ArgoCD 가 Sync 를 끝낸 뒤에 돈다.
+BeforeHookCreation 이라 재동기화 때마다 예전 Job 을 지우고 새로 만든다 -
+그래야 helm/ArgoCD 가 "이미 있는 Job 의 스펙을 못 바꾼다" 는 제약에 걸리지 않는다.
+
+**멱등이다.** 이미 들어 있으면 건너뛰고 0 으로 끝나므로 재동기화나 재시도가
+안전하다. 부분 적재 상태면 실패로 끝낸다 - "조금 들어갔다" 를 성공으로 보고하면
+화면은 도는데 데이터가 비는 상태가 만들어진다.
+*/}}
+{{- if .Values.seed.data.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed-data
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "bitcomputer.labels" (dict "name" "seed-data" "root" $) | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: seeder
+          image: {{ include "bitcomputer.image" (dict "root" $ "image" .Values.seed.data.image) }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          env:
+            # DR 로 띄울 때는 그래프가 없으므로 0 으로 끈다(values-gcp-dr.yaml).
+            - { name: SEED_MASTER, value: {{ .Values.seed.data.seedMaster | quote }} }
+            - { name: SEED_GRAPH,  value: {{ .Values.seed.data.seedGraph | quote }} }
+            - { name: ARANGO_HOST, value: "arangodb" }
+            - { name: ARANGO_PORT, value: "8529" }
+            - { name: ARANGO_USER, value: "root" }
+            - name: ARANGO_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: bitcomputer-secrets, key: ARANGO_ROOT_PASSWORD }
+          envFrom:
+            - configMapRef: { name: bitcomputer-config }
+            - secretRef: { name: bitcomputer-secrets }
+          resources:
+            requests: { cpu: 200m, memory: 1Gi }
+            limits: { memory: 2Gi }
+{{- end }}
+---
+{{- if and .Values.seed.xray.enabled .Values.ai.enabled }}
+# X-ray 코퍼스. 임베딩 계산에 torch 모델이 필요해 xraygraph 이미지에서 돈다 -
+# apps.xraygraph.image 를 그대로 재사용한다(별도 이미지를 만들지 않는다).
+#
+# 시더가 끝나면 벡터 인덱스를 만든다(rebuild=True). 순서가 중요하다 - 빈
+# 컬렉션에 만든 벡터 인덱스는 AQL 이 쓰지 못하는데 생성은 성공한 것처럼 보인다.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed-xray
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "bitcomputer.labels" (dict "name" "seed-xray" "root" $) | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        workload: ai
+      tolerations:
+        - key: workload
+          operator: Equal
+          value: ai
+          effect: NoSchedule
+      containers:
+        - name: seed-xray
+          image: {{ include "bitcomputer.image" (dict "root" $ "image" .Values.apps.xraygraph.image) }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              python scripts/init_db.py
+              python scripts/seed_chexpert.py --split valid --frontal-only
+          envFrom:
+            - configMapRef: { name: bitcomputer-config }
+            - secretRef: { name: bitcomputer-secrets }
+          resources:
+            requests: { cpu: "1", memory: 3Gi }
+            limits: { memory: 6Gi }
+{{- end }}

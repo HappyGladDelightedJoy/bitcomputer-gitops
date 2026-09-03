@@ -1,0 +1,89 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: gp3
+  labels:
+    {{- include "bitcomputer.labels" (dict "name" "gp3" "root" $) | nindent 4 }}
+provisioner: ebs.csi.aws.com
+parameters:
+  type: gp3
+  encrypted: "true"
+  # AWS Backup 의 selection 이 이 태그로 볼륨을 고른다(테라폼 modules/30-data 의
+  # aws_backup_selection, 태그 조건 Backup=true). PoC 는 백업을 안 걸어 이 줄이
+  # 없었다 - prod 는 있어야 한다.
+  tagSpecification_1: "Backup=true"
+reclaimPolicy: Delete
+allowVolumeExpansion: true
+# **WaitForFirstConsumer 여야 한다.** Immediate 로 두면 스케줄러가 파드를 어디에
+# 둘지 정하기 전에 볼륨이 임의 AZ 에 만들어지고, 파드가 다른 AZ 로 가면 영원히
+# Pending 이 된다 - 이벤트를 봐야만 알 수 있다(poc/00-base.yaml 원본 주석).
+volumeBindingMode: WaitForFirstConsumer
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: efs
+  labels:
+    {{- include "bitcomputer.labels" (dict "name" "efs" "root" $) | nindent 4 }}
+provisioner: efs.csi.aws.com
+parameters:
+  provisioningMode: efs-ap
+  fileSystemId: {{ .Values.storage.efs.fileSystemId | quote }}
+  directoryPerms: "755"
+reclaimPolicy: Delete
+volumeBindingMode: Immediate
+---
+# ReadWriteMany. EBS 로는 안 된다 - Spring 이 original/ 에, flask-radiology 가
+# overlay/ 에 같은 트리를 각자 쓴다.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: images-storage
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "bitcomputer.labels" (dict "name" "images-storage" "root" $) | nindent 4 }}
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: efs
+  resources:
+    requests:
+      # EFS 는 탄력적이라 이 값이 실제 할당을 정하지 않는다. API 가 요구해서 적는다.
+      storage: {{ .Values.storage.images.size }}
+{{- if .Values.ai.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: arango-data
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "bitcomputer.labels" (dict "name" "arango-data" "root" $) | nindent 4 }}
+spec:
+  # ArangoDB 는 replicas 1 · Recreate 전략이라 RWO 로 충분하다(arangodb.yaml 참고).
+  accessModes: [ReadWriteOnce]
+  storageClassName: gp3
+  resources:
+    requests:
+      storage: {{ .Values.storage.arango.size }}
+{{- end }}
+---
+# **설계 결정: PoC 의 gp3(RWO) 에서 EFS(RWX) 로 옮겼다.**
+#
+# PoC 는 xray-storage 가 gp3 RWO 였고, 그래서 xraygraph Deployment 도
+# `strategy: Recreate` 였다(같은 볼륨을 두 파드가 못 잡아서). RWX 로 옮기면 그
+# 제약이 없어져 xraygraph 를 HPA 로 2개까지 늘릴 수 있다(설계 문서 0 절 "파드
+# 스케일" 참고) - 이 차트의 xraygraph Deployment 에는 더 이상 Recreate 전략이
+# 없다.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: xray-storage
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "bitcomputer.labels" (dict "name" "xray-storage" "root" $) | nindent 4 }}
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: efs
+  resources:
+    requests:
+      storage: {{ .Values.storage.xray.size }}

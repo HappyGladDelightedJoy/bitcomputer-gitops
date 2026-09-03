@@ -1,0 +1,77 @@
+{{- if .Values.gateway.enabled }}
+# **targetType 을 명시해야 한다.**
+#
+# 미지정이면 컨트롤러가 `instance` 로 추론하고, 그러면 Service 가 NodePort 나
+# LoadBalancer 여야 한다. 우리 Service 는 전부 ClusterIP 라 다음으로 실패한다:
+#
+#   TargetGroup port is empty. When using Instance targets,
+#   your service must be of type 'NodePort' or 'LoadBalancer'
+#
+# ip 로 두면 파드 IP 가 직접 등록되어 NodePort 홉이 사라진다. VPC CNI 가 파드에
+# VPC IP 를 주기 때문에 가능하다.
+apiVersion: gateway.k8s.aws/v1
+kind: TargetGroupConfiguration
+metadata:
+  name: default-tgc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "bitcomputer.labels" (dict "name" "default-tgc" "root" $) | nindent 4 }}
+spec:
+  defaultConfiguration:
+    targetType: ip
+---
+# **서비스별 헬스체크 경로.** 기본은 `/` 인데 spring-boot 는 인증이 걸려 401,
+# xraygraph 는 404 를 낸다. 그러면 타깃이 unhealthy 로 남고, ALB 는 타깃이
+# 전부 unhealthy 일 때 fail-open 으로 아무 데나 보내므로 **화면은 되는데
+# 헬스는 빨간** 상태가 된다(2026-09-03 PoC). 이 상태에서는 파드가 하나 죽어도
+# ALB 가 그쪽으로 계속 보낸다 - 헬스체크가 하는 일이 없어진다.
+apiVersion: gateway.k8s.aws/v1
+kind: TargetGroupConfiguration
+metadata:
+  name: spring-boot-tgc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "bitcomputer.labels" (dict "name" "spring-boot-tgc" "root" $) | nindent 4 }}
+spec:
+  targetReference:
+    kind: Service
+    name: spring-boot
+  defaultConfiguration:
+    targetType: ip
+    healthCheckConfig:
+      healthCheckPath: /actuator/health
+{{- if .Values.ai.enabled }}
+---
+apiVersion: gateway.k8s.aws/v1
+kind: TargetGroupConfiguration
+metadata:
+  name: xraygraph-tgc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "bitcomputer.labels" (dict "name" "xraygraph-tgc" "root" $) | nindent 4 }}
+spec:
+  targetReference:
+    kind: Service
+    name: xraygraph
+  defaultConfiguration:
+    targetType: ip
+    healthCheckConfig:
+      healthCheckPath: /health
+{{- end }}
+---
+apiVersion: gateway.k8s.aws/v1
+kind: TargetGroupConfiguration
+metadata:
+  name: frontend-tgc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "bitcomputer.labels" (dict "name" "frontend-tgc" "root" $) | nindent 4 }}
+spec:
+  targetReference:
+    kind: Service
+    name: frontend
+  defaultConfiguration:
+    targetType: ip
+    healthCheckConfig:
+      healthCheckPath: /healthz
+{{- end }}
