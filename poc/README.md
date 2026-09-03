@@ -12,7 +12,48 @@ kubectl apply -f poc/10-config.yaml     # ConfigMap
 kubectl apply -f poc/20-arangodb.yaml   # ArangoDB + DB 생성 Job
 kubectl apply -f poc/30-apps.yaml       # Deployment 8개 + Service
 kubectl apply -f poc/40-gateway.yaml    # GatewayClass · Gateway · HTTPRoute
+kubectl apply -f poc/50-seed-jobs.yaml  # 적재 Job(seed-data · seed-xray)
 ```
+
+---
+
+## 지금은 PoC 다
+
+**이 절은 루트 README 에서 옮겨 왔다.** `charts/bitcomputer` 가 생기면서 루트
+README 는 목표 형상(Helm 차트 + ArgoCD)만 다루게 되었고, 아래 내용은 여기
+`poc/` 로 옮겨 지금 단계에만 해당하는 서술로 남긴다.
+
+**아래 규칙은 2026-09-01 최초 PoC 기준이다. 2026-09-03 자로 이미지 출처가
+Docker Hub 개인 계정에서 ECR 로 바뀌었다** - 위 "2026-09-03 갱신" 절 참고.
+가변 태그·수동 배포라는 큰 그림 자체는 아직 그대로다.
+
+```
+레지스트리   docker.io/cuhun (2026-09-01) → ECR emr/* (2026-09-03, 위 절 참고)
+태그        :poc                   가변. 같은 태그를 덮어쓴다
+CI          없다. 손으로 빌드·푸시한다
+ArgoCD      아직 안 쓴다. kubectl apply 로 올린다
+```
+
+**`:poc` 는 가변 태그라 목표 형상의 불변 태그 규칙(`sha-<커밋7>`)을 어긴다.**
+알고 하는 예외다 - 지금 목적은 "K8s 에서 도는가" 이고, 그 답이 나오면 이미지
+태그도 불변으로 되돌린다.
+
+대가를 적어 둔다. **같은 태그를 덮어쓰면 매니페스트가 변하지 않으므로** 파드가
+옛 이미지를 그대로 들고 있을 수 있다. PoC 동안에는 `kubectl rollout restart` 로
+강제로 다시 당긴다. `imagePullPolicy: Always` 도 함께 쓴다(차트의
+`values-poc.yaml` 이 이 값을 그대로 이어받는다).
+
+**목표 형상(`values.yaml` 기본값)의 이미지 태그 규칙:**
+
+```
+sha-<커밋7>   매니페스트가 참조하는 유일한 태그. 불변
+buildcache    빌드 캐시 전용. 배포에 쓰지 않는다
+latest        만들지 않는다 - bitcomputer.image 헬퍼가 fail 로 막는다
+```
+
+**`latest` 를 쓰면 ArgoCD 가 "동기화됨" 이라 하는데 파드는 다른 이미지인 상황이
+나온다.** 태그가 같으니 매니페스트는 변한 적이 없고, ArgoCD 는 그것을 정상으로
+읽는다.
 
 ---
 
