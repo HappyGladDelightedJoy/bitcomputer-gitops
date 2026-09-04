@@ -1,6 +1,8 @@
 # bitcomputer-gitops
 
-BitComputer EMR 의 쿠버네티스 매니페스트. **ArgoCD 가 이 레포를 본다.**
+BitComputer EMR 의 쿠버네티스 매니페스트. **Argo CD 가 이 레포를 본다** — Argo CD 는
+클러스터 안이 아니라 **EKS Capability(AWS 관리형)** 로 돌고, CodeConnections 로 이
+레포를 읽는다(2026-09-04. `argocd/README.md` "왜 관리형인가").
 
 설계 근거는 앱 레포의 `Docs/09`~`13` 과 infra 레포
 `docs/2026-09-03-prod-layers-design.md`(prod 구축 계약)에 있다.
@@ -10,14 +12,14 @@ BitComputer EMR 의 쿠버네티스 매니페스트. **ArgoCD 가 이 레포를 
 ## 왜 앱 소스와 분리하나
 
 **봇이 하루에 수십 번 태그 커밋을 쌓는다.** 앱 소스 이력에 섞이면 리뷰가
-불가능해진다. ArgoCD deploy key 범위도 매니페스트로 좁힐 수 있다.
+불가능해진다. Argo CD 가 읽는 범위도 매니페스트로 좁힐 수 있다.
 
 **분리의 실체는 디렉터리가 아니라 크리덴셜이다.**
 
 ```
 앱 CI       레지스트리 write + 이 레포 write.  클러스터 접근 불가
 인프라 CI    AWS OIDC.                        레지스트리 접근 불가
-이 레포      권한 없음. ArgoCD 가 read-only deploy key 로 pull
+이 레포      권한 없음. 관리형 Argo CD 가 CodeConnections 로 읽기만 한다
 ```
 
 **앱 CI 워크플로에 `kubectl` 도 kubeconfig 도 넣지 않는다.** 클러스터에 닿는 것은
@@ -52,8 +54,8 @@ envs/prod/values.yaml         테라폼 output 값 + 이미지 태그. ArgoCD mu
 platform/                     클러스터 플랫폼 컴포넌트 중 raw 매니페스트(Gateway API CRD·
                                ClusterSecretStore·Karpenter NodePool·ECR 자격증명 CronJob)
 argocd/                       app-of-apps + 각 Application 정의
-bootstrap/                    ArgoCD 자체를 손으로 한 번 설치하는 값·app-of-apps
-scripts/                      mirror-images.sh · bootstrap-argocd-ecr-secret.sh
+bootstrap/                    손으로 한 번 적용하는 셋: cluster secret · AppProject · root-app
+scripts/                      mirror-images.sh
 .github/workflows/chart.yml   lint · template · kubeconform, 태그 push 시 차트 패키징
 README.md                     이 파일
 ```
@@ -72,7 +74,8 @@ README.md                     이 파일
 4  eksctl create cluster -f eksctl/cluster-prod.yaml   (서브넷 id 채운 뒤)
 5  infra environments/prod apply       enable_karpenter=true         45
 6  envs/prod/values.yaml 에 output 값 · 시크릿 emr-platform/prod/app 을 Secrets Manager 에 손으로
-7  bastion 에서: helm install argocd(bootstrap/argocd-values.yaml) → bootstrap-argocd-ecr-secret.sh → kubectl apply argocd/root-app.yaml
+7  Identity Center · CodeConnections 승인 → eksctl create capability(Argo CD) → infra enable_argocd_cluster_access=true
+   → kubectl apply bootstrap/{cluster-in-cluster,appproject-default,root-app}.yaml
 8  chart-v0.1.0 태그 push → ECR 에 차트
 9  ALB 생김 → infra apply enable_cloudfront=true alb_arn=…
 ```
@@ -176,7 +179,7 @@ Ingress 가 아니라 **Gateway API** 를 쓴다(`gateway.enabled: false` 인 DR
 
 | 그룹 | 워크로드 |
 |---|---|
-| `system` | eksctl 관리형 노드그룹(`t3.medium` 1~2). ArgoCD·컨트롤러류 |
+| `system` | eksctl 관리형 노드그룹(`t3.medium` 1~2). 컨트롤러류 (Argo CD 는 클러스터 밖) |
 | `general` | Karpenter. frontend·spring-boot·경량 API 4개·ArangoDB |
 | `ai` | Karpenter(`c6i.xlarge`, taint `workload=ai`). xraygraph·flask-radiology |
 

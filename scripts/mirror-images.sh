@@ -4,6 +4,10 @@
 # 닿지 못한다 — 여기서 ECR(emr/mirror/*, emr/mirror/*/*)로 미리 복사해 둔
 # 것만 클러스터가 당길 수 있다.
 #
+# ArgoCD 는 EKS Capability(관리형)라 클러스터에 이미지가 없다 — argocd·redis·
+# aws-cli 미러는 만들지 않는다(2026-09-04). ArgoCD 가 여기 미러 차트를 읽는
+# 것은 Capability Role 의 ECR pull 권한으로, repo secret 없이 된다.
+#
 # **이 스크립트는 실행하지 않는다.** (구현 검증 범위 밖 — 구축 순서 2번에서
 # 사람이 돈다.) bash -n 문법 검사만 통과하면 된다.
 #
@@ -14,11 +18,6 @@ set -euo pipefail
 : "${AWS_REGION:=ap-northeast-2}"
 : "${AWS_ACCOUNT_ID:=987622176301}"
 ECR_HOST="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
-
-# aws-cli 퍼블릭 이미지는 태그가 계속 갱신되는 latest 뿐이라, 미러 시점의
-# 날짜를 태그로 고정한다. platform/argocd-ecr-credentials/cronjob.yaml 의
-# image 태그와 이 값을 맞춰야 한다.
-AWS_CLI_MIRROR_TAG="${AWS_CLI_MIRROR_TAG:-2026-09-03}"
 
 log() { echo "[mirror-images] $*" >&2; }
 
@@ -117,20 +116,6 @@ main() {
     mirror_image "public.ecr.aws/eks/aws-load-balancer-controller:v3.5.0" \
       "emr/mirror/aws-load-balancer-controller" "v3.5.0"
   fi
-
-  # argo-cd 차트 10.7.0 의 appVersion. bootstrap/argocd-values.yaml 의
-  # global.image.tag 와 값이 같아야 한다.
-  mirror_image "quay.io/argoproj/argocd:v3.5.2" \
-    "emr/mirror/argocd" "v3.5.2"
-
-  # 같은 차트 버전이 기본으로 참조하는 redis 이미지. bootstrap/argocd-values.yaml
-  # 의 redis.image 와 값이 같아야 한다. 도메인이 낯설어 보이지만 ECR Public
-  # Gallery 의 별칭 도메인이 맞다(curl -I 로 302 → gallery.ecr.aws 확인됨).
-  mirror_image "ecr-public.aws.com/docker/library/redis:8.6.4-alpine" \
-    "emr/mirror/redis" "8.6.4-alpine"
-
-  mirror_image "public.ecr.aws/aws-cli/aws-cli:latest" \
-    "emr/mirror/aws-cli" "$AWS_CLI_MIRROR_TAG"
 
   # arangodb 는 이미 ECR 에 있다(콘솔로 만든 것 — infra 00-bootstrap README 의
   # import 안내를 본다).

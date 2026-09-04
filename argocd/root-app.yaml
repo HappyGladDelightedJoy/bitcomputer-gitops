@@ -5,6 +5,14 @@
 # source.path 가 "argocd" 인 이유가 이것이다 — 이 파일 자체도 argocd/ 안에 있으므로
 # root Application 은 자기 자신의 변경도 git 에서 읽어 반영한다(self-management).
 # bootstrap/root-app.yaml 은 root 가 죽었을 때 되살리는 비상용 사본으로 남긴다.
+# 관리형 Argo CD(EKS Capability) 기준 (2026-09-04):
+#   - repoURL 은 GitHub 직접 URL 이 아니라 CodeConnections 형식이다. connection-id 는
+#     테라폼 environments/prod output argocd_gitops_repo_url 에서 통째로 복사한다.
+#     클러스터 노드가 GitHub 에 닿는 게 아니라 AWS 쪽 Argo CD 가 이 URL 로 읽는다.
+#   - destination 은 kubernetes.default.svc 가 아니라 cluster secret 으로 등록한
+#     이름 in-cluster 다(bootstrap/cluster-in-cluster.yaml). 관리형은 로컬
+#     클러스터를 자동 등록하지 않고 API URL 도 받지 않는다.
+#   - Application · AppProject 는 argocd 네임스페이스에만 둔다(capability 설정).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -19,12 +27,12 @@ spec:
   project: default
 
   source:
-    repoURL: https://github.com/HappyGladDelightedJoy/bitcomputer-gitops.git
+    repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/987622176301/ap-northeast-2/REPLACE-connection-id/HappyGladDelightedJoy/bitcomputer-gitops.git
     targetRevision: main
     path: argocd
 
   destination:
-    server: https://kubernetes.default.svc
+    name: in-cluster
     namespace: argocd
 
   syncPolicy:

@@ -13,12 +13,12 @@ spec:
   project: default
 
   source:
-    repoURL: https://github.com/HappyGladDelightedJoy/bitcomputer-gitops.git
+    repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/987622176301/ap-northeast-2/REPLACE-connection-id/HappyGladDelightedJoy/bitcomputer-gitops.git
     targetRevision: main
     path: platform/gateway-api-crds
 
   destination:
-    server: https://kubernetes.default.svc
+    name: in-cluster
     # CRD 는 네임스페이스가 없는 자원이지만 Application 자체는 네임스페이스를
     # 요구한다. argocd 로 둔다.
     namespace: argocd

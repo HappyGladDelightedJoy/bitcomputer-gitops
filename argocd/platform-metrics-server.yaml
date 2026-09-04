@@ -26,7 +26,7 @@ spec:
         # 켜지 않는다(기본값 유지).
 
   destination:
-    server: https://kubernetes.default.svc
+    name: in-cluster
     namespace: kube-system
 
   syncPolicy:

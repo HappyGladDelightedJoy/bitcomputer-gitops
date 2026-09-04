@@ -1,5 +1,7 @@
 # app-of-apps. **손으로 한 번만 적용한다.**
 #
+#   kubectl apply -f bootstrap/cluster-in-cluster.yaml     클러스터 ARN 등록 (먼저)
+#   kubectl apply -f bootstrap/appproject-default.yaml     sourceNamespaces
 #   kubectl apply -f bootstrap/root-app.yaml
 #
 # 이후 ArgoCD 가 argocd/ 아래의 Application 들을 스스로 발견해 관리한다.
@@ -19,7 +21,7 @@ spec:
   project: default
 
   source:
-    repoURL: https://github.com/HappyGladDelightedJoy/bitcomputer-gitops.git
+    repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/987622176301/ap-northeast-2/REPLACE-connection-id/HappyGladDelightedJoy/bitcomputer-gitops.git
     targetRevision: main
     # argocd/ 안의 Application 들(플랫폼 컴포넌트 + bitcomputer + 이 root 자신)을
     # 통째로 관리한다. 환경 승격은 여기가 아니라 envs/prod/values.yaml 과
@@ -27,7 +29,7 @@ spec:
     path: argocd
 
   destination:
-    server: https://kubernetes.default.svc
+    name: in-cluster
     namespace: argocd
 
   syncPolicy:

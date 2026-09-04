@@ -3,9 +3,9 @@
 # appVersion: v3.5.0 항목의 version 이 3.5.0 인 것을 확인했다. 1.14.x 는 v2 계열의
 # 차트 버전이라 여기 쓰지 않는다).
 #
-# ArgoCD 의 OCI Helm 소스는 repoURL 에 스킴(oci://)을 적지 않는다 — repository
-# credential 쪽에서 enableOCI: "true" 로 프로토콜을 정한다(argocd-ecr-credentials
-# CronJob 이 그 시크릿의 password 를 6시간마다 갱신한다).
+# ECR 의 Helm 차트는 repoURL 에 스킴(oci://)을 적지 않고 chart: 로 이름을 준다
+# (AWS 관리형 Argo CD 문서의 "Helm format"). 인증은 Capability Role 의
+# AmazonEC2ContainerRegistryPullOnly 로 되므로 repository secret 이 없다.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -46,7 +46,7 @@ spec:
             NLBGatewayAPI: true
 
   destination:
-    server: https://kubernetes.default.svc
+    name: in-cluster
     namespace: kube-system
 
   syncPolicy:

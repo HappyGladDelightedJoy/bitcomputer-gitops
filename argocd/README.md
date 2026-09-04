@@ -1,31 +1,50 @@
 # argocd/
 
-app-of-apps 의 몸통. ArgoCD 가 `root` Application 을 통해 이 디렉터리 전체를
-스스로 발견해 관리한다(자기 자신 포함). 손으로는 최초 1회
-`bootstrap/root-app.yaml` 을 적용하는 것과, ArgoCD 자체를 `helm install` 하는
-것만 한다.
+app-of-apps 의 몸통. Argo CD 가 `root` Application 을 통해 이 디렉터리 전체를
+스스로 발견해 관리한다(자기 자신 포함). Argo CD 자체는 **EKS Capability(AWS
+관리형)** 라 이 레포가 설치하지 않는다 — infra 레포 `eksctl/argocd-capability.yaml`.
+
+## 왜 관리형인가
+
+자체 호스팅 ArgoCD 는 클러스터 안에서 이 레포(GitHub)를 읽어야 한다. 이 VPC 엔
+NAT 도 GitHub 엔드포인트도 없다 — PoC 가 ArgoCD 없이 `kubectl apply` 로 검증돼
+드러나지 않았던 구멍이다. 관리형은 AWS 컨트롤 플레인에서 돌며 GitHub 는
+CodeConnections, ECR 은 Capability Role IAM 으로 읽고, private 엔드포인트만
+있는 클러스터에 access entry 로 들어온다. 그래서 ArgoCD 이미지 미러·ECR 토큰
+갱신 CronJob·deploy key 가 전부 사라졌다(2026-09-04).
+
+## 관리형 제약이 이 디렉터리에 남긴 것
+
+| 항목 | 값 | 이유 |
+|---|---|---|
+| git `repoURL` | `https://codeconnections.ap-northeast-2.amazonaws.com/git-http/<계정>/<리전>/<connection-id>/HappyGladDelightedJoy/bitcomputer-gitops.git` | GitHub 직접 URL 이 아니다. 테라폼 output `argocd_gitops_repo_url` 을 그대로 복사한다. `REPLACE-connection-id` 가 자리표시자 |
+| ECR `repoURL` | `<계정>.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror` + `chart:` | 스킴 없음(Helm 형식). Capability Role 의 ECR pull 권한으로 읽는다 |
+| `destination` | `name: in-cluster` | `https://kubernetes.default.svc` 는 지원하지 않는다. `bootstrap/cluster-in-cluster.yaml` 이 클러스터 ARN 을 이 이름으로 등록한다 |
+| 네임스페이스 | 전부 `argocd` | capability 를 만들 때 정한 네임스페이스에만 Application·AppProject 를 둘 수 있다 |
+| AppProject | `bootstrap/appproject-default.yaml` 에 `sourceNamespaces: [argocd]` | 관리형이 요구한다 |
 
 ## 손으로 하는 것 (bootstrap)
 
-이 레포가 관리하지 않는, 그래서 사람이 순서대로 해야 하는 두 가지:
+이 레포가 관리하지 않는, 그래서 사람이 순서대로 해야 하는 것:
 
-1. **ArgoCD 설치.** `bootstrap/argocd-values.yaml` 로 `helm install`. ArgoCD
-   자신은 GitOps 대상이 될 수 없다 — 그것을 설치할 무언가가 먼저 있어야 하기
-   때문이다.
-2. **GitHub read-only deploy key.** ArgoCD 가 이 레포(`bitcomputer-gitops`)를
-   읽으려면 repository credential 이 필요하다. GitHub 저장소 Settings → Deploy
-   keys 에서 **read-only** 키를 만들고, 그 개인키를 ArgoCD repo secret 으로
-   등록한다(예:
-   `argocd repo add https://github.com/HappyGladDelightedJoy/bitcomputer-gitops.git --ssh-private-key-path <key>`
-   또는 `kubectl create secret` 으로 `argocd.argoproj.io/secret-type: repository`
-   라벨을 붙여 직접 만든다). **write 키를 쓰지 않는다** — ArgoCD 는 이 레포를
-   읽기만 해야 한다(레포 루트 README "왜 앱 소스와 분리하나" 참고). 이 키는
-   레포에 커밋하지 않는다.
+1. **CodeConnections 승인.** 테라폼이 만든 connection 을 콘솔(Developer Tools →
+   Connections)에서 GitHub 에 연결한다. 한 번. AVAILABLE 이 될 때까지 Argo CD 는
+   이 레포를 읽지 못한다.
+2. **Identity Center.** 관리형 Argo CD 의 유일한 로그인 수단. 인스턴스와 사용자가
+   있어야 capability 를 만들 수 있다.
+3. **capability 생성.** infra 레포에서 `eksctl create capability -f eksctl/argocd-capability.yaml`.
+   그 뒤 infra `enable_argocd_cluster_access=true` apply — 이걸 빼면 capability 는
+   ACTIVE 인데 배포 권한이 0 이다.
+4. **이 레포에서 셋 순서대로 apply:**
 
-ECR repository credential(`ecr-mirror-repo`·`ecr-charts-repo`)은 위 GitHub
-credential 과 달리 **CronJob 이 자동으로** 만들고 갱신한다 —
-`platform/argocd-ecr-credentials/`, `scripts/bootstrap-argocd-ecr-secret.sh`
-를 본다. 사람이 손으로 하는 것은 최초 생성(스크립트 실행) 한 번뿐이다.
+```bash
+kubectl apply -f bootstrap/cluster-in-cluster.yaml     # 클러스터 ARN 을 in-cluster 로 등록
+kubectl apply -f bootstrap/appproject-default.yaml     # sourceNamespaces
+kubectl apply -f bootstrap/root-app.yaml               # app-of-apps
+```
+
+write 권한은 어디에도 없다 — Capability Role 은 `codeconnections:UseConnection`
+과 ECR pull 뿐이다(레포 루트 README "왜 앱 소스와 분리하나" 참고).
 
 ## Application 목록과 sync-wave
 
@@ -39,15 +58,14 @@ credential 과 달리 **CronJob 이 자동으로** 만들고 갱신한다 —
 | -2 | `external-secrets` | serviceAccount 는 eksctl 생성분 재사용 |
 | -2 | `metrics-server` | |
 | -2 | `karpenter` | serviceAccount role-arn 은 테라폼 output |
-| -2 | `argocd-ecr-credentials` | ServiceAccount 는 eksctl 이 실제로 만든다 |
 | -1 | `external-secrets-store` | ClusterSecretStore. 컨트롤러가 뜬 다음 |
 | -1 | `karpenter-resources` | EC2NodeClass·NodePool. 컨트롤러가 뜬 다음 |
 | 0 | `bitcomputer` | 애플리케이션 본체 |
 | (없음) | `root` | app-of-apps 자기 자신. wave 애노테이션이 없으면 0 취급이라 상관없다 — 이미 떠 있어야 나머지가 discover 된다 |
 
-## multi-source 와 OCI 인증
+## multi-source
 
-`bitcomputer` Application 은 소스가 둘이다 — 차트(OCI, `emr/charts`)와 values
+`bitcomputer` Application 은 소스가 둘이다 — 차트(ECR, `emr/charts`)와 values
 (git, 이 레포의 `envs/prod/values.yaml`). 두 소스를 값 참조로 엮는 문법:
 
 ```yaml
@@ -57,15 +75,13 @@ sources:
     helm:
       valueFiles:
         - $values/envs/prod/values.yaml   # $values 가 두 번째 source 를 가리킨다
-  - repoURL: https://github.com/.../bitcomputer-gitops.git
+  - repoURL: https://codeconnections.../bitcomputer-gitops.git
     ref: values                            # 별칭을 여기서 정의
 ```
 
-OCI 소스(`emr/mirror`, `emr/charts`)는 **repoURL 에 스킴을 적지 않는다.**
-`oci://` 프로토콜 여부는 ArgoCD repository credential secret 의
-`enableOCI: "true"` 필드가 정한다 — `platform/argocd-ecr-credentials/` 의
-CronJob 이 그 secret 의 password(ECR 토큰)를 6시간마다 갱신한다. 자세한
-흐름은 `platform/README.md` 의 "ECR 자격 흐름" 절.
+AWS 는 Application 이 upstream 과 동일하게 동작한다고 하지만, CodeConnections
+소스를 `ref` 로 쓰는 multi-source 는 **실측 전**이다. 안 되면 values 를 차트에
+넣고 이미지 태그를 `helm.parameters` 로 넘기는 우회가 있다.
 
 ## root 의 self-management
 
@@ -75,3 +91,11 @@ Application 은 이 디렉터리 안의 다른 Application 뿐 아니라 **자�
 사본이다: 최초 1회 손으로 적용하는 부팅용이자, root 가 잘못된 sync 로 죽었을
 때 다시 살리는 비상용이다. 평소에 root 를 고칠 때는 `argocd/root-app.yaml`
 을 고치고 커밋한다 — `bootstrap/` 쪽은 재해복구 때만 쓴다.
+
+## 확인 필요 (관리형 제약)
+
+- **sync timeout 120초 고정.** `seed-data` Job 은 PostSync 훅이고 4.5분 걸린다.
+  훅 완료를 기다리다 타임아웃이면 sync 가 Failed 로 남을 수 있다(Job 은 계속
+  돈다). 실측해서 안 되면 적재 Job 을 훅이 아니라 이름에 sha 를 넣은 일반 Job
+  으로 바꾼다.
+- Notifications 컨트롤러·CMP 없음. 둘 다 안 쓴다.
