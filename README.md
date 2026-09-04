@@ -192,8 +192,10 @@ Ingress 가 아니라 **Gateway API** 를 쓴다(`gateway.enabled: false` 인 DR
 ## 적재 Job
 
 **CI 에 클러스터 크리덴셜을 주지 않으려고 적재도 GitOps 로 돈다.** `seed-jobs.yaml`
-의 `seed-data`·`seed-xray` 둘 다 `PostSync` 훅 + `BeforeHookCreation` 이다 -
-재동기화할 때마다 예전 Job 을 지우고 새로 만든다.
+의 `seed-data`·`seed-xray` 는 **훅이 아니라 일반 Job** 이고 이름에 이미지 태그가
+붙는다(`seed-data-sha-abc1234`). 태그가 바뀌면 새 Job, 옛 Job 은 prune. 관리형
+Argo CD 의 sync 타임아웃(120초 고정)이 훅 Job 을 매번 끊기 때문이다(2026-09-04).
+sync-wave 5 라 앱·ArangoDB 가 Healthy 가 된 뒤 돈다.
 
 **멱등이다.** 이미 들어 있으면 건너뛰고 0 으로 끝난다. 부분 적재 상태면 실패로
 끝낸다 - "조금 들어갔다" 를 성공으로 보고하면 화면은 도는데 데이터가 비는
@@ -218,3 +220,30 @@ Ingress 가 아니라 **Gateway API** 를 쓴다(`gateway.enabled: false` 인 DR
 - [ ] Spring Service 이름이 `spring-boot` 이다(프론트 rewrite 목적지가 이 이름이다)
 - [ ] 프론트 Deployment 에 `NEXT_PUBLIC_*` 환경변수가 없다
 - [ ] `envs/prod/values.yaml` 의 `REPLACE-` 자리표시자가 전부 채워졌다
+
+---
+
+## 미러 이미지 갱신 (2026-09-04 확정)
+
+`emr/mirror/*` 는 업스트림 패치를 자동으로 따라오지 않는다. NAT 가 없어 클러스터는
+영원히 미러만 본다.
+
+```
+책임      이 레포(gitops). 미러 목록과 Application 의 버전을 둘 다 쥔 쪽
+주기      월 1회 점검 + 컴포넌트(Karpenter · LB 컨트롤러 · ESO · metrics-server · ArangoDB)
+          보안 공지가 나오면 즉시
+감지      ECR registry enhanced scanning(Inspector 지속 스캔) - infra 00-bootstrap/60-ecr-scanning.tf.
+          push 시점만 보는 scan-on-push 로는 이미 올라간 미러의 새 CVE 를 못 잡는다
+버전      scripts/mirror-images.sh 상단 변수 한 곳. argocd/platform-*.yaml 의
+          targetRevision·tag 와 같아야 하고 scripts/check-mirror-versions.sh 가 CI 에서 대조한다
+```
+
+갱신 절차:
+
+```
+1  mirror-images.sh 상단 변수를 새 버전으로
+2  인터넷 있는 곳에서 mirror-images.sh 실행 (IMMUTABLE 이라 새 태그만 올라간다)
+3  argocd/platform-<이름>.yaml 의 targetRevision · image.tag 를 같은 값으로
+4  PR → CI 의 "미러 버전 대조" 통과 → 병합 → ArgoCD 가 새 버전으로 sync
+5  옛 태그는 ECR 에 남긴다 - 롤백은 3 을 되돌리는 커밋 하나
+```

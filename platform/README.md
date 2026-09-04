@@ -38,6 +38,12 @@ sync 전에(또는 sync 후 Application 의 diff 를 보고) 아래를 실제 �
 설계 계약대로 `arn:aws:iam::987622176301:role/emr-platform-prod-karpenter-controller`
 로 고정 이름이라 이미 채워져 있다 — 이름이 바뀌면 여기도 같이 바꾼다.
 
+## 미러 갱신
+
+레포 루트 README "미러 이미지 갱신" 절. 버전은 `scripts/mirror-images.sh` 상단
+변수가 진실이고 `scripts/check-mirror-versions.sh` 가 이 디렉터리의 Application 과
+대조한다.
+
 ## ECR 접근
 
 관리형 Argo CD 가 `emr/mirror` `emr/charts` 를 읽는 인증은 Capability Role 의

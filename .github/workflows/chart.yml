@@ -10,12 +10,16 @@ on:
   pull_request:
     paths:
       - "charts/**"
+      - "argocd/**"
+      - "scripts/**"
       - ".github/workflows/chart.yml"
   push:
     branches: [main]
     tags: ["chart-v*"]
     paths:
       - "charts/**"
+      - "argocd/**"
+      - "scripts/**"
       - ".github/workflows/chart.yml"
 
 permissions:
@@ -48,6 +52,11 @@ jobs:
 
       # values 두 조합 각각 lint 한다. 이 중 하나라도 깨지면 helm template 도
       # 같이 깨질 값이라 lint 를 먼저 돌린다 - 실패 지점을 더 빨리 좁힌다.
+      # 미러 버전 대조. scripts/mirror-images.sh 의 버전 변수와 argocd/platform-*.yaml
+      # 이 가리키는 태그가 다르면 여기서 막는다(README "미러 이미지 갱신").
+      - name: 미러 버전 대조
+        run: bash scripts/check-mirror-versions.sh
+
       - name: helm lint (values 기본값)
         run: helm lint charts/bitcomputer
 

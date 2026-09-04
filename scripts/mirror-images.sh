@@ -19,6 +19,19 @@ set -euo pipefail
 : "${AWS_ACCOUNT_ID:=987622176301}"
 ECR_HOST="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
 
+# ---- 버전 (여기 한 곳만 고친다) ----------------------------------------
+# argocd/platform-*.yaml 의 targetRevision·image tag 와 같아야 한다.
+# scripts/check-mirror-versions.sh 가 CI 에서 대조한다. 갱신 정책은 README
+# "미러 이미지 갱신".
+KARPENTER_VERSION="1.14.1"          # 이미지 · 차트 같은 번호
+METRICS_SERVER_IMAGE="v0.9.0"
+METRICS_SERVER_CHART="3.14.0"
+EXTERNAL_SECRETS_IMAGE="v2.10.0"
+EXTERNAL_SECRETS_CHART="2.10.0"
+LBC_IMAGE="v3.5.0"
+LBC_CHART="3.5.0"
+ARANGODB_VERSION="3.12"
+
 log() { echo "[mirror-images] $*" >&2; }
 
 # 이미지 저장소에 그 태그가 이미 있으면 0(있음), 없으면 1(없음)을 반환한다.
@@ -97,38 +110,28 @@ main() {
     | helm registry login --username AWS --password-stdin "$ECR_HOST"
 
   # ---- 이미지 ----------------------------------------------------------
-  mirror_image "public.ecr.aws/karpenter/controller:1.14.1" \
-    "emr/mirror/karpenter/controller" "1.14.1"
+  mirror_image "public.ecr.aws/karpenter/controller:${KARPENTER_VERSION}" \
+    "emr/mirror/karpenter/controller" "${KARPENTER_VERSION}"
 
-  mirror_image "registry.k8s.io/metrics-server/metrics-server:v0.9.0" \
-    "emr/mirror/metrics-server" "v0.9.0"
+  mirror_image "registry.k8s.io/metrics-server/metrics-server:${METRICS_SERVER_IMAGE}" \
+    "emr/mirror/metrics-server" "${METRICS_SERVER_IMAGE}"
 
   # external-secrets 는 controller·webhook·certController 셋 다 같은
   # 이미지(바이너리 하나, 서브커맨드로 갈림)를 쓴다. 한 번만 미러하면 된다.
-  mirror_image "ghcr.io/external-secrets/external-secrets:v2.10.0" \
-    "emr/mirror/external-secrets" "v2.10.0"
+  mirror_image "ghcr.io/external-secrets/external-secrets:${EXTERNAL_SECRETS_IMAGE}" \
+    "emr/mirror/external-secrets" "${EXTERNAL_SECRETS_IMAGE}"
 
-  # aws-load-balancer-controller 이미지는 이미 ECR 에 있다(콘솔로 만든 것).
-  # 태그가 다르면 아래 줄의 주석을 풀고 확인한다.
-  if image_tag_exists "emr/mirror/aws-load-balancer-controller" "v3.5.0"; then
-    log "skip (이미 있음): ${ECR_HOST}/emr/mirror/aws-load-balancer-controller:v3.5.0"
-  else
-    mirror_image "public.ecr.aws/eks/aws-load-balancer-controller:v3.5.0" \
-      "emr/mirror/aws-load-balancer-controller" "v3.5.0"
-  fi
+  mirror_image "public.ecr.aws/eks/aws-load-balancer-controller:${LBC_IMAGE}" \
+    "emr/mirror/aws-load-balancer-controller" "${LBC_IMAGE}"
 
-  # arangodb 는 이미 ECR 에 있다(콘솔로 만든 것 — infra 00-bootstrap README 의
-  # import 안내를 본다).
-  if image_tag_exists "emr/mirror/arangodb" "3.12"; then
-    log "skip (이미 있음): ${ECR_HOST}/emr/mirror/arangodb:3.12"
-  else
-    mirror_image "docker.io/library/arangodb:3.12" \
-      "emr/mirror/arangodb" "3.12"
-  fi
+  # 미러 갱신 시: 위 버전 변수 → 이 스크립트 실행 → argocd/platform-*.yaml 의
+  # targetRevision·tag → CI 대조 통과 → 커밋. 옛 태그는 ECR 에 남겨 롤백 여지를 둔다.
+  mirror_image "docker.io/library/arangodb:${ARANGODB_VERSION}" \
+    "emr/mirror/arangodb" "${ARANGODB_VERSION}"
 
   # ---- 차트 --------------------------------------------------------------
   # karpenter 는 OCI 로만 배포된다. 차트 버전이 앱 버전과 같다(1.14.1).
-  mirror_chart_oci "oci://public.ecr.aws/karpenter/karpenter" "1.14.1" \
+  mirror_chart_oci "oci://public.ecr.aws/karpenter/karpenter" "${KARPENTER_VERSION}" \
     "emr/mirror/karpenter/karpenter"
 
   # eks-charts 의 aws-load-balancer-controller 차트 버전은 v3 부터 앱 버전과
@@ -136,14 +139,14 @@ main() {
   # eks-charts index.yaml 에서 appVersion: v3.5.0 항목의 version 이 3.5.0 임을
   # 확인했다.
   mirror_chart_repo "aws-load-balancer-controller" \
-    "https://aws.github.io/eks-charts" "3.5.0" \
+    "https://aws.github.io/eks-charts" "${LBC_CHART}" \
     "emr/mirror/aws-load-balancer-controller"
 
   mirror_chart_oci "oci://ghcr.io/external-secrets/charts/external-secrets" \
-    "2.10.0" "emr/mirror/external-secrets"
+    "${EXTERNAL_SECRETS_CHART}" "emr/mirror/external-secrets"
 
   mirror_chart_repo "metrics-server" \
-    "https://kubernetes-sigs.github.io/metrics-server/" "3.14.0" \
+    "https://kubernetes-sigs.github.io/metrics-server/" "${METRICS_SERVER_CHART}" \
     "emr/mirror/metrics-server"
 
   log "완료"

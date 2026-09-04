@@ -38,6 +38,13 @@ spec:
           tag: v3.5.0
         nodeSelector:
           workload: system
+        # 컨트롤러는 기본으로 ALB 마다 WAF(wafv2)·Shield 연결 상태를 API 로
+        # 조회한다. 이 VPC 엔 wafv2·shield 엔드포인트가 없어 그 호출이 실패하고
+        # reconcile 에 오류·재시도가 쌓인다. WAF 는 ALB 가 아니라 CloudFront 에
+        # 붙이므로(infra 40-platform) 셋 다 끈다.
+        enableShield: false
+        enableWaf: false
+        enableWafv2: false
         controllerConfig:
           # v3 컨트롤러가 Gateway API 로 ALB/NLB 를 만들게 하는 기능 게이트.
           # 기본은 꺼져 있다 — 켜지 않으면 GatewayClass 를 컨트롤러가 무시한다.
