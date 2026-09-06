@@ -57,15 +57,20 @@ spec:
 {{- end }}
 ---
 {{- if and .Values.seed.xray.enabled .Values.ai.enabled }}
+{{- $xray := .Values.apps.xraygraph }}
+{{- $initContainers := tpl (toYaml $xray.initContainers) . }}
+{{- $podConfigHash := dict "initContainers" $initContainers "volumes" $xray.volumes | toJson | sha256sum | trunc 8 }}
 # X-ray 코퍼스. 임베딩 계산에 torch 모델이 필요해 xraygraph 이미지에서 돈다 -
 # apps.xraygraph.image 를 그대로 재사용한다(별도 이미지를 만들지 않는다).
+# 모델 로더·볼륨도 런타임 values 를 공유한다. 이 설정의 해시를 이름에 붙여
+# 이미 존재하는 Job 의 불변 Pod spec 을 바꾸지 않고 새 Job 으로 적용한다.
 #
 # 시더가 끝나면 벡터 인덱스를 만든다(rebuild=True). 순서가 중요하다 - 빈
 # 컬렉션에 만든 벡터 인덱스는 AQL 이 쓰지 못하는데 생성은 성공한 것처럼 보인다.
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: seed-xray-{{ .Values.apps.xraygraph.image.tag }}
+  name: seed-xray-{{ .Values.apps.xraygraph.image.tag }}-{{ $podConfigHash }}
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "bitcomputer.labels" (dict "name" "seed-xray" "root" $) | nindent 4 }}
@@ -83,6 +88,10 @@ spec:
           operator: Equal
           value: ai
           effect: NoSchedule
+      {{- if $xray.initContainers }}
+      initContainers:
+        {{- $initContainers | nindent 8 }}
+      {{- end }}
       containers:
         - name: seed-xray
           image: {{ include "bitcomputer.image" (dict "root" $ "image" .Values.apps.xraygraph.image) }}
@@ -97,7 +106,26 @@ spec:
           envFrom:
             - configMapRef: { name: bitcomputer-config }
             - secretRef: { name: bitcomputer-secrets }
+          {{- with $xray.volumes }}
+          volumeMounts:
+            {{- range . }}
+            - name: {{ .name }}
+              mountPath: {{ .mountPath }}
+            {{- end }}
+          {{- end }}
           resources:
             requests: { cpu: "1", memory: 3Gi }
             limits: { memory: 6Gi }
+      {{- with $xray.volumes }}
+      volumes:
+        {{- range . }}
+        - name: {{ .name }}
+          {{- if .claim }}
+          persistentVolumeClaim:
+            claimName: {{ .claim }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- end }}
+      {{- end }}
 {{- end }}

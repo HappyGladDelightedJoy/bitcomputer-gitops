@@ -59,6 +59,9 @@ spec:
     metadata:
       labels:
         {{- $selector | nindent 8 }}
+      annotations:
+        # envFrom 으로 읽은 설정은 Pod 가 다시 생성되어야 갱신된다.
+        checksum/config: {{ include (print $root.Template.BasePath "/configmap.yaml") $root | sha256sum }}
     spec:
       {{- if $app.serviceAccountName }}
       serviceAccountName: {{ $app.serviceAccountName }}

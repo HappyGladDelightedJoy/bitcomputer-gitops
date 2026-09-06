@@ -90,9 +90,16 @@ README.md                     이 파일
 
 ```bash
 helm lint charts/bitcomputer
+helm lint charts/bitcomputer -f envs/prod/values.yaml
 helm lint charts/bitcomputer -f charts/bitcomputer/values-gcp-dr.yaml
-helm template t charts/bitcomputer > prod-render.yaml
+helm template t charts/bitcomputer -f envs/prod/values.yaml > prod-render.yaml
+python3 -m pip install PyYAML==6.0.2
+python3 -m unittest discover -s tests -v
 ```
+
+CI는 prod values·platform·bootstrap 변경도 검사한다. 원본 매니페스트는 YAML과
+내장 리소스 스키마를 검사하며, 외부 CR 스키마가 없으면 해당 스키마 검사는 건너뛴다.
+`chart-v*` 태그도 같은 lint 잡을 통과한 뒤에만 기존 publish 잡에서 ECR로 발행한다.
 
 차트는 2026-09-01~03 EKS PoC 에서 실제로 돌린 매니페스트를 옮긴 것이다. PoC
 클러스터와 그 매니페스트(`poc/`, `values-poc.yaml`)는 검증을 마치고 지웠다.
@@ -197,6 +204,12 @@ Ingress 가 아니라 **Gateway API** 를 쓴다(`gateway.enabled: false` 인 DR
 Argo CD 의 sync 타임아웃(120초 고정)이 훅 Job 을 매번 끊기 때문이다(2026-09-04).
 sync-wave 5 라 앱·ArangoDB 가 Healthy 가 된 뒤 돈다.
 
+`seed-xray`는 런타임의 SQUID initContainer와 EFS·weights 볼륨도 공유한다.
+모델 이미지·마운트가 바뀌면 불변 Job spec을 갱신하지 않고 새 Job으로 적용하도록
+이름의 이미지 태그 뒤에 해당 설정의 짧은 해시를 붙인다.
+이 변경을 처음 적용할 때도 기존 이름과 달라져 `seed-xray`가 한 번 새로 실행된다.
+이후 동일한 이미지·모델·마운트 값으로 동기화하면 이름이 유지된다.
+
 **멱등이다.** 이미 들어 있으면 건너뛰고 0 으로 끝난다. 부분 적재 상태면 실패로
 끝낸다 - "조금 들어갔다" 를 성공으로 보고하면 화면은 도는데 데이터가 비는
 상태가 만들어진다.
@@ -205,6 +218,9 @@ sync-wave 5 라 앱·ArangoDB 가 Healthy 가 된 뒤 돈다.
 코드와 배포 설정 양쪽에 기본값을 갖는데, 적재 스크립트가 그 설정을 거치지 않아
 저장 코퍼스와 질의가 서로 다른 기준 위에 놓였는데 양쪽 다 정상으로 보인 적이
 있다.
+
+앱 Deployment는 ConfigMap checksum을 Pod annotation에 넣는다. 설정만 바뀌어도
+새 Pod가 생성되어 `envFrom` 환경변수가 갱신된다.
 
 ---
 

@@ -38,4 +38,17 @@ check "lbc chart"                "$(get_var LBC_CHART)"             argocd/platf
 check "lbc image"                "$(get_var LBC_IMAGE)"             argocd/platform-aws-load-balancer-controller.yaml '^[[:space:]]*tag:'
 check "arangodb image"           "$(get_var ARANGODB_VERSION)"      charts/bitcomputer/values.yaml                    '^[[:space:]]*tag: "3\.'
 
+# Helm OCI 는 repoURL 뒤에 chart 이름을 붙인다. 버전이 같아도 경로가 다르면 실패한다.
+mirror_repo=$(awk 'index($0, "mirror_chart_oci \"oci://public.ecr.aws/karpenter/karpenter\"") {
+  getline; gsub(/[[:space:]\"]/, ""); print
+}' scripts/mirror-images.sh)
+argo_repo=$(awk '$1 == "repoURL:" { gsub(/\"/, "", $2); sub(/^[^/]*\//, "", $2); print $2 }' argocd/platform-karpenter.yaml)
+argo_chart=$(awk '$1 == "chart:" { gsub(/\"/, "", $2); print $2 }' argocd/platform-karpenter.yaml)
+if [ -z "$mirror_repo" ] || [ -z "$argo_chart" ] || [ "$argo_repo/$argo_chart" != "$mirror_repo" ]; then
+  echo "::error::karpenter OCI 경로: mirror=$mirror_repo  ArgoCD=$argo_repo/$argo_chart" >&2
+  fail=1
+else
+  echo "ok  karpenter OCI 경로 = $mirror_repo"
+fi
+
 exit "$fail"
