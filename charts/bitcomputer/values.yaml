@@ -1,0 +1,486 @@
+# bitcomputer 차트 기본값. **prod 목표 형상이다.**
+#
+# GCP DR(AI 없는 3-tier)은 -f values-gcp-dr.yaml. envs/prod/values.yaml 은 여기 값 중 테라폼
+# output 과 이미지 태그만 다시 덮는다(ArgoCD 가 그 파일을 읽는다).
+
+global:
+  # ECR. 모든 apps.*.image.repository · arangodb.image.repository · seed 이미지가
+  # 이 레지스트리 아래에 있다고 가정한다(bitcomputer.image 헬퍼 참고).
+  registry: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com
+  # sha 태그는 불변이라 다시 당길 이유가 없다. PoC 는 :poc 가 가변이라 Always 를
+  # 썼다 - prod 는 그 대가를 치를 필요가 없다.
+  imagePullPolicy: IfNotPresent
+
+ai:
+  # false 면 arangodb·xraygraph·flask-radiology·llm-gateway·prescription-api·
+  # certificate-api·validation-agent·seed-xray 를 전부 끈다. spring-boot 와
+  # frontend 만 남는다 - GCP DR 형상(values-gcp-dr.yaml)이 이 스위치 하나다.
+  enabled: true
+
+# ConfigMap 전체 키. 값은 PoC(2026-09-03) ConfigMap 실측값 그대로다. 호스트류
+# (MYSQL_HOST · REDIS_HOST · RABBITMQ_HOST · SPRING_RABBITMQ_HOST)만 비워 두고
+# envs/prod/values.yaml 이 테라폼 output 으로 채운다 - 그 값은 환경마다 다르고
+# 계약 밖(테라폼 쪽) 이라서다.
+config:
+  TZ: "UTC"
+
+  # ── RDS ────────────────────────────────────────────────────────────────
+  MYSQL_HOST: ""   # envs/prod/values.yaml ← 테라폼 output rds_address
+  MYSQL_PORT: "3306"
+  MYSQL_DATABASE: "bitcomputer"
+  # 로컬 compose 는 root 였다. RDS 는 마스터 사용자를 따로 두므로 이름이 다르다 -
+  # 여기를 root 로 두면 접속이 거부되는데, 오류 문구는 비밀번호 문제처럼 보인다.
+  MYSQL_USER: "emr_admin"
+
+  # ── ElastiCache ────────────────────────────────────────────────────────
+  REDIS_HOST: ""   # envs/prod/values.yaml ← 테라폼 output redis_primary_endpoint
+  REDIS_PORT: "6379"
+
+  # ── AmazonMQ ───────────────────────────────────────────────────────────
+  #
+  # **5671 이고 TLS 다.** AmazonMQ 는 평문 5672 를 열지 않는다.
+  RABBITMQ_HOST: ""   # envs/prod/values.yaml ← 테라폼 output mq_amqps_endpoint
+  RABBITMQ_PORT: "5671"
+  RABBITMQ_USERNAME: "emradmin"
+  # 파이썬 컨슈머용(validation-agent). 이 값이 없으면 pika 가 평문으로 붙으려다
+  # 실패하는데, 그 오류는 "브로커가 없다" 와 구별되지 않는다.
+  RABBITMQ_SSL_ENABLED: "true"
+  # Spring 용. properties 파일에는 이 키가 없지만 Boot 의 relaxed binding 이
+  # spring.rabbitmq.ssl.enabled 로 받아 준다 - 코드 수정이 필요 없다.
+  SPRING_RABBITMQ_SSL_ENABLED: "true"
+  SPRING_RABBITMQ_PORT: "5671"
+  SPRING_RABBITMQ_HOST: ""   # envs/prod/values.yaml ← 테라폼 output mq_amqps_endpoint
+  SPRING_RABBITMQ_USERNAME: "emradmin"
+  VALIDATION_RABBITMQ_REQUEST_QUEUE: "validation.prescription.request"
+  VALIDATION_RABBITMQ_RESULT_QUEUE: "validation.prescription.result"
+  VALIDATION_SCHEDULER_ENABLED: "false"
+
+  # ── ArangoDB (인클러스터) ───────────────────────────────────────────────
+  #
+  # AWS 관리형 등가물이 없다. Service 이름으로 부른다. ai.enabled=false 여도
+  # 값을 남겨 둔다 - 참조하는 서비스 자체가 안 뜨므로 무해하다.
+  ARANGO_HOSTS: "arangodb:8529"
+  ARANGO_URL: "http://arangodb:8529"
+  ARANGO_HOST: "arangodb"
+  ARANGO_PORT: "8529"
+  ARANGO_USER: "root"
+  ARANGO_USERNAME: "root"
+  ARANGO_DATABASE: "bitcomputer_graph"
+  ARANGO_DB_NAME: "xray_graph_db"
+
+  # ── 서비스 간 주소 ──────────────────────────────────────────────────────
+  #
+  # 전부 ClusterIP Service 이름이다. compose 의 컨테이너 이름과 같게 두어
+  # 로컬과 클러스터가 같은 값을 쓴다.
+  LLM_GATEWAY_BASE_URL: "http://llm-gateway:8003/v1"
+  CERTIFICATE_API_BASE_URL: "http://certificate-api:5001"
+  PRESCRIPTION_AGENT_BASE_URL: "http://prescription-api:8001"
+  VALIDATION_AGENT_BASE_URL: "http://validation-agent:8002"
+  FLASK_RADIOLOGY_BASE_URL: "http://flask-radiology:5000"
+  XRAY_API_BASE_URL: "http://xraygraph:8000"
+  # 브라우저가 히트맵을 직접 읽는 주소다. **빈 값으로 둔다.**
+  #
+  # 비우면 Spring 이 `/storage/heatmaps/...` 상대 경로를 내려보내고, ALB 가
+  # `/storage/*` 를 xraygraph 로 보내므로 그대로 열린다. `/api` 를 상대 경로로
+  # 두는 것과 같은 원리다 - 프론트와 API 가 같은 오리진이라는 전제 위에 선다.
+  #
+  # 예전에는 여기가 `http://REPLACE-WITH-ALB` 였다. 주석에 "ALB 가 생긴 뒤 그
+  # 주소로 바꾼다" 고 적어 두었지만 아무도 바꾸지 않았고, 화면에서 히트맵만
+  # 안 뜨는 형태로 드러났다(2026-09-02). 채워야 하는 값을 두는 것보다 채울
+  # 필요가 없게 만드는 편이 낫다 - AWS·GCP·로컬이 같은 값을 쓴다.
+  XRAY_API_PUBLIC_BASE_URL: ""
+  XRAY_API_DEFAULT_VIEW: "PA"
+  XRAY_API_TOP_K: "10"
+
+  # ── 엔진·모델 ──────────────────────────────────────────────────────────
+  RADIOLOGY_ENGINE: "xray"
+  STORAGE_DIR: "/app/storage"
+  EMBEDDING_DIM: "1024"
+  MODEL_VERSION: "ae_squid_v1"
+  MASK_VERSION: "lung_heart_mask_v1"
+  USE_TORCH_ANOMALY: "true"
+  USE_TORCH_EMBEDDING: "true"
+  USE_TORCH_ROI: "false"
+  # 기본값 false 다. CPU 에서 분할 한 번에 18~32초라 추론 전체가 90초가 되는데
+  # 그 대가로 얻는 것이 없다. 이 값을 바꾸면 마스크가 달라져 X-ray 코퍼스를
+  # 전량 재적재해야 한다 - 적재 Job 과 런타임 파드가 같은 ConfigMap 을 보는
+  # 이유가 이것이다.
+  USE_PSPNET_ROI: "false"
+  PSPNET_ALLOW_DOWNLOAD: "false"
+  SQUID_MODEL_DIR: "/app/weights/squid_exp1_256_mask"
+
+  # ── LLM ────────────────────────────────────────────────────────────────
+  #
+  # **Bedrock Converse 로 실제 추론을 돈다.**
+  #
+  # 축이 둘이다. LLM_PROVIDER 는 호출 서비스가 게이트웨이를 칠지 stub 으로
+  # 답할지, LLM_UPSTREAM_PROVIDER 는 게이트웨이가 어느 표면을 칠지다.
+  LLM_PROVIDER: "real"
+  # bedrock 이 아니라 bedrock-converse 다.
+  #
+  # /openai/v1 경로(bedrock)는 OpenAI 모델만 서빙하는데 이 계정은 그 모델을
+  # 쓸 수 없다(전 리전 403, contact AWS Sales). Claude·Nova 는 네이티브
+  # Converse 표면에만 있다.
+  LLM_UPSTREAM_PROVIDER: "bedrock-converse"
+  LLM_BEDROCK_REGION: "ap-northeast-2"
+  # 서울에서 호출이 실제로 되는 것을 확인한 것 중 단가가 luna(0.44/1.98)에
+  # 가장 가깝다(0.80/3.20). 모델을 바꾸려면 이 줄 하나만 고친다:
+  #   global.anthropic.claude-haiku-4-5-20251001-v1:0   1.00 / 5.00
+  #   global.amazon.nova-2-lite-v1:0                    0.06 / 0.24
+  # 파라미터 계약 차이는 게이트웨이의 모델 특성표가 흡수한다.
+  LLM_BEDROCK_MODEL: "apac.amazon.nova-pro-v1:0"
+  # 단가는 모델을 따라가지 않는다. 위를 바꾸면 여기도 바꾼다 - 안 바꾸면
+  # 호출은 정상인데 비용 계측만 조용히 틀린다.
+  LLM_INPUT_PRICE_PER_1M: "0.80"
+  LLM_OUTPUT_PRICE_PER_1M: "3.20"
+  # OpenAI 직접 경로에서만 쓰인다. bedrock-converse 는 안 읽는다.
+  LLM_UPSTREAM_BASE_URL: "https://api.openai.com/v1"
+  LLM_MODEL: "gpt-5.6-luna"
+  LLM_TIMEOUT_SECONDS: "45"
+  LLM_GATEWAY_TIMEOUT_SECONDS: "180"
+  LLM_MAX_RETRIES: "2"
+  LLM_REASONING_EFFORT: "low"
+  LLM_VERIFICATION_NLI: "off"
+  VALIDATION_LLM_TIMEOUT_SECONDS: "180"
+  PRESCRIPTION_AGENT_TIMEOUT_SECONDS: "180"
+  # RabbitMQ 하트비트 주기의 두 배(브로커가 연결을 닫는 120초)보다 작아야 한다.
+  # 넘기면 같은 비싼 작업이 무한 재처리된다(F-H7).
+  VALIDATION_JOB_BUDGET_SECONDS: "110"
+
+  # ── Spring ─────────────────────────────────────────────────────────────
+  SPRING_PROFILES_ACTIVE: "docker"
+  # 프론트와 API 가 같은 오리진(ALB)이라 CORS 가 필요 없다. 값은 남겨 둔다.
+  CORS_ALLOWED_ORIGINS: "*"
+  AUTH_COOKIE_SECURE: "false"
+
+externalSecrets:
+  enabled: true
+  refreshInterval: 1h
+  storeRef:
+    name: aws-secrets-manager
+    kind: ClusterSecretStore
+  # 테라폼 output rds_master_user_secret_arn. envs/prod/values.yaml 이 채운다.
+  rds:
+    secretArn: ""
+  # 테라폼 output mq_secret_arn. envs/prod/values.yaml 이 채운다.
+  mq:
+    secretArn: ""
+  # JWT_SECRET · ARANGO_PASSWORD · ARANGO_ROOT_PASSWORD ·
+  # BOOTSTRAP_SUPERUSER_PASSWORD · LLM_API_KEY 를 담은 시크릿 하나. 손으로
+  # Secrets Manager 에 만든다(설계 문서 3절 6번).
+  app:
+    secretName: emr-platform/prod/app
+
+storage:
+  efs:
+    # 테라폼 output efs_id. envs/prod/values.yaml 이 채운다.
+    fileSystemId: ""
+  images:
+    size: 5Gi
+  arango:
+    size: 20Gi
+  xray:
+    size: 20Gi
+
+arangodb:
+  image:
+    repository: emr/mirror/arangodb
+    tag: "3.12"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+
+gateway:
+  enabled: true
+  # PoC 는 internet-facing. prod 는 internal + CloudFront VPC Origin(ALB 가 생긴
+  # 뒤에 CloudFront 를 켠다 - 설계 문서 0 절).
+  scheme: internal
+
+serviceAccounts:
+  llmGateway:
+    # true 면 serviceaccounts.yaml 이 SA 를 만든다. PoC 는 eksctl 이 만든 SA 를
+    # 썼다. prod 는 차트가 만든다.
+    create: true
+    # IRSA 역할 ARN. 테라폼(eksctl serviceAccounts 블록)이 만든다.
+    roleArn: ""
+
+seed:
+  data:
+    enabled: true
+    seedMaster: "1"
+    seedGraph: "1"
+    image:
+      repository: emr/seeder
+      # 아래 apps.* 의 tag 와 같은 이유로 빈 문자열을 쓰지 않는다 - 바로 아래
+      # 주석 참고.
+      tag: "unpinned"
+  xray:
+    # ai.enabled 가 false 면 이 값과 무관하게 seed-jobs.yaml 이 건너뛴다
+    # (xraygraph 이미지 자체가 없어서다).
+    enabled: true
+
+# 8개 앱. resources·probes·포트·command 는 PoC(2026-09-03) 실측값 그대로다.
+# autoscaling.max 가 1 을 넘는 앱은 apps.yaml 이 HPA 를 만들고 replicas 를
+# 적지 않는다(_app.tpl 참고) - 지금은 전부 1을 넘는다.
+#
+# **설계 문서 이탈: tag 를 빈 문자열로 두지 않는다.**
+#
+# 설계 문서 2.2 절은 `image: { ..., tag: "" }` 를 예시로 든다 - 비면
+# bitcomputer.image 헬퍼가 Chart.AppVersion("poc")으로 떨어뜨린다는 규칙(2.2 절
+# 하단, _helpers.tpl 주석) 자체는 그대로 구현했다. 그런데 검증 절(2.6)은 동시에
+# "`helm template t charts/bitcomputer`(오버레이 없는 기본값 = prod 기본형상)
+# 렌더에 :poc 가 없어야 한다" 고 요구한다 - appVersion 이 "poc" 로 고정된 채
+# tag 를 비워 두면 이 둘을 동시에 만족할 수 없다. latest 만 막는 헬퍼는 이 값을
+# 잡아내지 못하므로, 검증 가능한 쪽(“:poc 없음”)을 satisfy 하기 위해 여기서는
+# "unpinned" 를 자리표시자로 쓴다. helper 의 폴백 메커니즘 자체(tag 비면
+# Chart.AppVersion)는 다른 곳에서 여전히 유효하다 - envs/prod/values.yaml 이
+# 실제 sha-<커밋7> 태그로 이 값을 전부 덮어쓴다.
+apps:
+  spring-boot:
+    image:
+      repository: emr/spring-boot
+      tag: "unpinned"
+    port: 8080
+    nodeGroup: general
+    probes:
+      startup:
+        path: /actuator/health
+        periodSeconds: 5
+        failureThreshold: 60
+      readiness:
+        path: /actuator/health
+        periodSeconds: 10
+    resources:
+      requests:
+        cpu: 250m
+        memory: 768Mi
+      limits:
+        memory: 1536Mi
+    autoscaling:
+      min: 1
+      max: 3
+      cpu: 70
+    volumes:
+      - name: images
+        claim: images-storage
+        mountPath: /app/BitComputer/images
+
+  frontend:
+    image:
+      repository: emr/frontend
+      tag: "unpinned"
+    port: 3000
+    nodeGroup: general
+    # **환경변수를 넣지 않는다.** API 는 상대 경로로 부르고 /api/* 는 Gateway 가
+    # spring-boot 로 보낸다. NEXT_PUBLIC_* 을 여기 넣는 순간 이미지가 환경에
+    # 묶인다 - AWS·GCP·로컬이 같은 이미지를 쓰는 전제가 깨진다. envFrom 은
+    # _app.tpl 이 모든 앱에 공통으로 붙이지만 frontend 코드는 그 값을 읽지
+    # 않는다.
+    probes:
+      readiness:
+        # /api 밖이다. /api/* 는 Gateway 가 spring-boot 로 보내므로, 그 아래
+        # 두면 공개 주소로 물었을 때 frontend 가 아니라 spring-boot 가 답한다.
+        path: /healthz
+        periodSeconds: 10
+        failureThreshold: 30
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 768Mi
+    autoscaling:
+      min: 1
+      max: 3
+      cpu: 70
+
+  llm-gateway:
+    ai: true
+    image:
+      repository: emr/llm-gateway
+      tag: "unpinned"
+    port: 8003
+    nodeGroup: general
+    # Bedrock 을 SigV4 로 부른다. 이 SA 에 IRSA 가 붙어 있어 자격증명이 기본
+    # 체인에서 온다 - 시크릿에 AWS 키를 두지 않는다.
+    serviceAccountName: llm-gateway
+    probes:
+      readiness:
+        path: /health
+        periodSeconds: 10
+        failureThreshold: 30
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 384Mi
+    autoscaling:
+      min: 1
+      max: 3
+      cpu: 70
+
+  prescription-api:
+    ai: true
+    # **certificate-api 와 같은 이미지다.** command 만 다르다 - 나누면 한쪽이
+    # 조용히 낡는다(README 참고).
+    image:
+      repository: emr/prescription
+      tag: "unpinned"
+    port: 8001
+    nodeGroup: general
+    command: ["python", "-m", "uvicorn", "prescription_api:app", "--host", "0.0.0.0", "--port", "8001"]
+    probes:
+      readiness:
+        path: /health
+        periodSeconds: 10
+        failureThreshold: 30
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 768Mi
+    autoscaling:
+      min: 1
+      max: 2
+      cpu: 70
+
+  certificate-api:
+    ai: true
+    image:
+      repository: emr/prescription
+      tag: "unpinned"
+    port: 5001
+    nodeGroup: general
+    command: ["python", "-m", "uvicorn", "certificate_api:app", "--host", "0.0.0.0", "--port", "5001"]
+    probes:
+      readiness:
+        path: /health
+        periodSeconds: 10
+        failureThreshold: 30
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 768Mi
+    autoscaling:
+      min: 1
+      max: 2
+      cpu: 70
+
+  validation-agent:
+    ai: true
+    # MQ 컨슈머다. HTTP 는 헬스체크용으로만 있다.
+    image:
+      repository: emr/validation-agent
+      tag: "unpinned"
+    port: 8002
+    nodeGroup: general
+    probes:
+      readiness:
+        path: /health
+        periodSeconds: 10
+        failureThreshold: 30
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 768Mi
+    autoscaling:
+      min: 1
+      max: 2
+      cpu: 70
+
+  xraygraph:
+    ai: true
+    image:
+      repository: emr/xraygraph
+      tag: "unpinned"
+    port: 8000
+    nodeGroup: ai
+    # PoC 는 xray-storage 가 gp3(RWO) 라 strategy: Recreate 였다. EFS(RWX) 로
+    # 옮기면서(storage.yaml 참고) 이 제약이 사라져 기본 RollingUpdate 로 둔다 -
+    # 그래야 HPA 로 2개까지 늘어날 때 롤링 배포가 된다.
+    command: ["sh", "-c", "python scripts/init_db.py && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    initContainers:
+      # SQUID 로더 파일을 넣는다.
+      #
+      # 로컬 compose 는 services/radiology-legacy 를 /app/weights 로 바인드
+      # 마운트했다. K8s 에는 그런 마운트가 없다. 그런데 그 파일들은 이미
+      # flask-radiology 이미지 안 /app/AI_BackEnd 에 들어 있다 - S3 도
+      # initContainer 용 IRSA 도 필요 없이 그 이미지를 그대로 쓴다.
+      #
+      # **부모 디렉터리까지 통째로 넣는다.** 로더가 SQUID_MODEL_DIR 의 *부모* 를
+      # AI_BackEnd 루트로 보고 거기서 config.py / model_loader.py 를 강제로
+      # 로드한다. 가중치 디렉터리만 넣으면 "AI_BackEnd/config.py not found" 다.
+      #
+      # 이 파일은 Go 템플릿 문자열을 담고 있고, _app.tpl 이 tpl 로 한 번 더
+      # 돌려 flask-radiology 의 image 값을 bitcomputer.image 헬퍼로 계산한다 -
+      # 태그를 여기 따로 적지 않아도 apps.flask-radiology.image.tag 와 항상
+      # 같이 간다.
+      - name: squid-loader
+        image: '{{ include "bitcomputer.image" (dict "root" . "image" (index .Values.apps "flask-radiology").image) }}'
+        imagePullPolicy: '{{ .Values.global.imagePullPolicy }}'
+        command: ["sh", "-c", "cp -r /app/AI_BackEnd/. /weights/ && ls /weights/squid_exp1_256_mask"]
+        volumeMounts:
+          - name: weights
+            mountPath: /weights
+    probes:
+      readiness:
+        path: /health
+        periodSeconds: 10
+        # torch 를 올리느라 기동이 느리다.
+        failureThreshold: 60
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1536Mi
+      limits:
+        memory: 3Gi
+    autoscaling:
+      min: 1
+      max: 2
+      cpu: 70
+    volumes:
+      - name: storage
+        claim: xray-storage
+        mountPath: /app/storage
+      - name: weights
+        emptyDir: true
+        mountPath: /app/weights
+
+  flask-radiology:
+    ai: true
+    # RADIOLOGY_ENGINE=xray 라 지금은 호출되지 않는다. 띄워는 둔다 -
+    # images-storage 를 spring-boot 와 공유하는 쪽이 이 서비스이고, RWX 가
+    # 실제로 동작하는지 여기서만 확인된다.
+    image:
+      repository: emr/flask-radiology
+      tag: "unpinned"
+    port: 5000
+    nodeGroup: ai
+    probes:
+      readiness:
+        path: /api/ai/is_running
+        periodSeconds: 10
+        failureThreshold: 30
+    resources:
+      requests:
+        cpu: 100m
+        memory: 512Mi
+      limits:
+        memory: 2Gi
+    autoscaling:
+      min: 1
+      max: 2
+      cpu: 70
+    volumes:
+      - name: images
+        claim: images-storage
+        mountPath: /app/Back-End/BitComputer/images

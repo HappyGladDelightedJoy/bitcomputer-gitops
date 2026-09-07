@@ -1,0 +1,25 @@
+# EC2NodeClass·NodePool. karpenter 컨트롤러(-2)가 CRD 를 설치하고 뜬 다음(-1)에
+# 적용한다 — 컨트롤러가 없으면 이 CRD 인스턴스를 아무도 reconcile 하지 않는다.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: karpenter-resources
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: default
+
+  source:
+    repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/987622176301/ap-northeast-2/REPLACE-connection-id/HappyGladDelightedJoy/bitcomputer-gitops.git
+    targetRevision: main
+    path: platform/karpenter/resources
+
+  destination:
+    name: in-cluster
+    namespace: karpenter
+
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true

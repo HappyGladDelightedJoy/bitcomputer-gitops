@@ -1,0 +1,39 @@
+# xraygraph 전용. c6i.xlarge 하나만 연다 — CPU 를 짧고 굵게 다 쓰는 추론
+# 워크로드라 t3 버스터블 크레딧이 금방 마르고, 마른 뒤엔 성능이 들쭉날쭉해진다
+# (설계 계약 0절). general NodePool 과 taint 로 갈라 프론트 응답이 같이 느려지는
+# 것을 막는다.
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: ai
+spec:
+  template:
+    metadata:
+      labels:
+        workload: ai
+    spec:
+      taints:
+        - key: workload
+          value: ai
+          effect: NoSchedule
+      requirements:
+        - key: node.kubernetes.io/instance-type
+          operator: In
+          values: ["c6i.xlarge"]
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["on-demand"]
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["amd64"]
+      nodeClassRef:
+        group: karpenter.k8s.aws
+        kind: EC2NodeClass
+        name: default
+      expireAfter: 720h
+  # c6i.xlarge = 4 vCPU. 상한 8 = 최대 2대(설계 계약 0절).
+  limits:
+    cpu: "8"
+  disruption:
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 1m

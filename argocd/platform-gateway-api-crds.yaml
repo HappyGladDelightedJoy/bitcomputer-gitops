@@ -1,0 +1,37 @@
+# Gateway API 표준 CRD(vendored, v1.2.1). 다른 모든 platform 컴포넌트보다 먼저
+# 적용되어야 한다 — aws-load-balancer-controller 가 Gateway·HTTPRoute 를 watch
+# 하려면 이 CRD 가 이미 있어야 하고, bitcomputer 차트의 gateway.yaml 도 이 CRD 에
+# 기대어 있다. platform/gateway-api-crds/README.md 에 vendoring 이유가 있다.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gateway-api-crds
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+spec:
+  project: default
+
+  source:
+    repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/987622176301/ap-northeast-2/REPLACE-connection-id/HappyGladDelightedJoy/bitcomputer-gitops.git
+    targetRevision: main
+    path: platform/gateway-api-crds
+
+  destination:
+    name: in-cluster
+    # CRD 는 네임스페이스가 없는 자원이지만 Application 자체는 네임스페이스를
+    # 요구한다. argocd 로 둔다.
+    namespace: argocd
+
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+    syncOptions:
+      # CRD 는 매니페스트 크기가 커서 kubectl apply 의 last-applied-configuration
+      # annotation 한도(약 256KB metadata)를 넘기기 쉽다. Server-Side Apply 로
+      # 우회한다.
+      - ServerSideApply=true
+      # 업스트림 파일을 그대로 vendoring 했으므로 CRD 정의가 우리가 만든 적 없는
+      # 필드까지 통째로 바뀔 수 있다. 3-way merge 대신 있는 그대로 치환한다.
+      - Replace=true

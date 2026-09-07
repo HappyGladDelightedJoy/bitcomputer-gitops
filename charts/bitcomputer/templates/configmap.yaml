@@ -1,0 +1,13 @@
+# 키 하나하나의 뜻과 "왜 이 값인가" 는 values.yaml 의 config: 절 주석에 있다.
+# 여기서는 그대로 옮기기만 한다 - 값이 바뀔 때 고칠 곳을 하나로 두기 위해서다.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bitcomputer-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "bitcomputer.labels" (dict "name" "bitcomputer-config" "root" $) | nindent 4 }}
+data:
+  {{- range $key, $value := .Values.config }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}

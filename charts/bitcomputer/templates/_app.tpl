@@ -1,0 +1,182 @@
+{{/*
+앱 하나(Service + Deployment + 조건부 HPA)를 렌더한다.
+
+사용: {{ include "bitcomputer.app" (dict "name" $name "app" $app "root" $) }}
+  name  .Values.apps 의 키(=Deployment/Service 이름, app.kubernetes.io/name 값)
+  app   그 키의 값(image·port·probes·... 를 담은 맵)
+  root  최상위 컨텍스트($) - Values·Chart·Release 를 읽는 데 쓴다
+
+HPA 는 autoscaling.max > 1 일 때만 만든다. 그때는 replicas 를 아예 적지 않는다 -
+HPA 가 관리하는 필드에 고정값을 같이 두면 배포할 때마다 replicas 가 min 으로
+되돌아가려는 힘과 HPA 가 정한 값 사이에서 흔들릴 수 있다.
+*/}}
+{{- define "bitcomputer.app" -}}
+{{- $name := .name -}}
+{{- $app := .app -}}
+{{- $root := .root -}}
+{{- $ns := $root.Release.Namespace -}}
+{{- $labels := include "bitcomputer.labels" (dict "name" $name "root" $root) -}}
+{{- $selector := include "bitcomputer.selectorLabels" (dict "name" $name) -}}
+{{- $image := include "bitcomputer.image" (dict "root" $root "image" $app.image) -}}
+{{- $pullPolicy := $app.imagePullPolicy | default $root.Values.global.imagePullPolicy -}}
+{{- $nodeGroup := $app.nodeGroup | default "general" -}}
+{{- $hpaEnabled := and $app.autoscaling (gt ($app.autoscaling.max | int) 1) -}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  selector:
+    {{- $selector | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $app.port }}
+      targetPort: {{ $app.port }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  {{- if not $hpaEnabled }}
+  replicas: {{ ($app.autoscaling.min | default 1) }}
+  {{- end }}
+  {{- if $app.strategy }}
+  strategy:
+    {{- toYaml $app.strategy | nindent 4 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- $selector | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- $selector | nindent 8 }}
+    spec:
+      {{- if $app.serviceAccountName }}
+      serviceAccountName: {{ $app.serviceAccountName }}
+      {{- end }}
+      nodeSelector:
+        workload: {{ $nodeGroup }}
+      {{- if eq $nodeGroup "ai" }}
+      # Karpenter 의 ai NodePool 이 이 노드에 같은 taint 를 준다(설계 문서 1.8).
+      tolerations:
+        - key: workload
+          operator: Equal
+          value: ai
+          effect: NoSchedule
+      {{- end }}
+      {{- if $app.initContainers }}
+      # tpl 로 한 번 더 돌린다 - initContainers 값 안에서 다른 app 의 이미지를
+      # bitcomputer.image 헬퍼로 계산해 쓰는 경우(xraygraph 의 squid-loader)가
+      # 있어서다. 그런 참조가 없는 값은 toYaml 과 동일하게 그대로 나온다.
+      initContainers:
+        {{- tpl (toYaml $app.initContainers) $root | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ $image }}
+          imagePullPolicy: {{ $pullPolicy }}
+          {{- if $app.command }}
+          command:
+            {{- toYaml $app.command | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ $app.port }}
+          envFrom:
+            - configMapRef:
+                name: bitcomputer-config
+            - secretRef:
+                name: bitcomputer-secrets
+          {{- if $app.env }}
+          env:
+            {{- toYaml $app.env | nindent 12 }}
+          {{- end }}
+          {{- with $app.probes }}
+          {{- if .startup }}
+          startupProbe:
+            httpGet:
+              path: {{ .startup.path }}
+              port: http
+            periodSeconds: {{ .startup.periodSeconds | default 10 }}
+            failureThreshold: {{ .startup.failureThreshold | default 3 }}
+          {{- end }}
+          {{- if .readiness }}
+          readinessProbe:
+            httpGet:
+              path: {{ .readiness.path }}
+              port: http
+            periodSeconds: {{ .readiness.periodSeconds | default 10 }}
+            {{- if .readiness.failureThreshold }}
+            failureThreshold: {{ .readiness.failureThreshold }}
+            {{- end }}
+            {{- if .readiness.timeoutSeconds }}
+            timeoutSeconds: {{ .readiness.timeoutSeconds }}
+            {{- end }}
+          {{- end }}
+          {{- if .liveness }}
+          livenessProbe:
+            httpGet:
+              path: {{ .liveness.path }}
+              port: http
+            periodSeconds: {{ .liveness.periodSeconds | default 10 }}
+            {{- if .liveness.failureThreshold }}
+            failureThreshold: {{ .liveness.failureThreshold }}
+            {{- end }}
+          {{- end }}
+          {{- end }}
+          {{- if $app.volumes }}
+          volumeMounts:
+            {{- range $app.volumes }}
+            - name: {{ .name }}
+              mountPath: {{ .mountPath }}
+            {{- end }}
+          {{- end }}
+          resources:
+            {{- toYaml $app.resources | nindent 12 }}
+      {{- if $app.volumes }}
+      volumes:
+        {{- range $app.volumes }}
+        - name: {{ .name }}
+          {{- if .claim }}
+          persistentVolumeClaim:
+            claimName: {{ .claim }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- end }}
+      {{- end }}
+{{- if $hpaEnabled }}
+---
+# CPU 사용률 기준 HPA. 설계 문서 0 절: "파드 스케일 - HPA CPU 70%".
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $name }}
+  minReplicas: {{ $app.autoscaling.min | default 1 }}
+  maxReplicas: {{ $app.autoscaling.max }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $app.autoscaling.cpu | default 70 }}
+{{- end }}
+{{- end -}}

@@ -1,0 +1,62 @@
+# aws-load-balancer-controller. eks-charts 의 stable 차트 3.5.0 은 app v3.5.0 과
+# 버전 번호가 같다(v3 이후로 차트·앱 버전이 같이 간다 — eks-charts index.yaml 에서
+# appVersion: v3.5.0 항목의 version 이 3.5.0 인 것을 확인했다. 1.14.x 는 v2 계열의
+# 차트 버전이라 여기 쓰지 않는다).
+#
+# ECR 의 Helm 차트는 repoURL 에 스킴(oci://)을 적지 않고 chart: 로 이름을 준다
+# (AWS 관리형 Argo CD 문서의 "Helm format"). 인증은 Capability Role 의
+# AmazonEC2ContainerRegistryPullOnly 로 되므로 repository secret 이 없다.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: aws-load-balancer-controller
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  project: default
+
+  source:
+    repoURL: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror
+    chart: aws-load-balancer-controller
+    targetRevision: 3.5.0
+    helm:
+      valuesObject:
+        clusterName: emr-platform-prod
+        region: ap-northeast-2
+        # 테라폼 10-network output 의 vpc_id 로 바꾼다.
+        vpcId: vpc-REPLACE
+        replicaCount: 1
+        serviceAccount:
+          # eksctl cluster-prod.yaml 의 wellKnown 서비스 어카운트가 IRSA 롤을
+          # 붙여 만든다. 차트가 새로 만들면 이름이 갈리거나 롤 애노테이션이
+          # 빠질 위험이 있어 여기서는 기존 것을 쓰기만 한다.
+          create: false
+          name: aws-load-balancer-controller
+        image:
+          repository: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/aws-load-balancer-controller
+          tag: v3.5.0
+        nodeSelector:
+          workload: system
+        # 컨트롤러는 기본으로 ALB 마다 WAF(wafv2)·Shield 연결 상태를 API 로
+        # 조회한다. 이 VPC 엔 wafv2·shield 엔드포인트가 없어 그 호출이 실패하고
+        # reconcile 에 오류·재시도가 쌓인다. WAF 는 ALB 가 아니라 CloudFront 에
+        # 붙이므로(infra 40-platform) 셋 다 끈다.
+        enableShield: false
+        enableWaf: false
+        enableWafv2: false
+        controllerConfig:
+          # v3 컨트롤러가 Gateway API 로 ALB/NLB 를 만들게 하는 기능 게이트.
+          # 기본은 꺼져 있다 — 켜지 않으면 GatewayClass 를 컨트롤러가 무시한다.
+          featureGates:
+            ALBGatewayAPI: true
+            NLBGatewayAPI: true
+
+  destination:
+    name: in-cluster
+    namespace: kube-system
+
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true

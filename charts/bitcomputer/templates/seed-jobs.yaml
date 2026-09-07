@@ -1,0 +1,103 @@
+{{/*
+일회성 데이터 적재. **PostSync 훅이 아니다** (2026-09-04 변경).
+
+관리형 Argo CD(EKS Capability)는 sync 작업 타임아웃이 120초로 고정돼 있다. 훅
+Job 은 sync 작업 안에서 완료를 기다리므로 4.5분짜리 seed-data 는 매번 타임아웃
+→ Failed → 재시도 → BeforeHookCreation 이 Job 을 지우고 다시 만드는 루프가 된다.
+
+대신 일반 Job 으로 두고 **이름에 이미지 태그를 넣는다.** 태그가 바뀌면 이름이
+바뀌어 새 Job 이 생기고 옛 Job 은 prune 된다. 태그가 같으면 Job 스펙이 변하지
+않아 ArgoCD 가 건드리지 않는다("Job 스펙은 못 바꾼다" 제약을 이름으로 피한다).
+ttlSecondsAfterFinished 는 두지 않는다 - 지우면 selfHeal 이 다시 만들어 적재가
+또 돈다. 완료된 Job 은 Healthy 로 남는다.
+
+sync-wave 5: 앱 Deployment(wave 0)와 ArangoDB 가 Healthy 가 된 뒤에 적용된다.
+그 대기가 120초를 넘겨 sync 가 한 번 끊겨도 다음 sync 가 이어서 적용한다 -
+훅과 달리 이미 만든 Job 은 그대로다.
+
+**멱등이다.** 이미 들어 있으면 건너뛰고 0 으로 끝나므로 재실행이 안전하다.
+부분 적재 상태면 실패로 끝낸다 - "조금 들어갔다" 를 성공으로 보고하면 화면은
+도는데 데이터가 비는 상태가 만들어진다.
+*/}}
+{{- if .Values.seed.data.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed-data-{{ .Values.seed.data.image.tag }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "bitcomputer.labels" (dict "name" "seed-data" "root" $) | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: seeder
+          image: {{ include "bitcomputer.image" (dict "root" $ "image" .Values.seed.data.image) }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          env:
+            # DR 로 띄울 때는 그래프가 없으므로 0 으로 끈다(values-gcp-dr.yaml).
+            - { name: SEED_MASTER, value: {{ .Values.seed.data.seedMaster | quote }} }
+            - { name: SEED_GRAPH,  value: {{ .Values.seed.data.seedGraph | quote }} }
+            - { name: ARANGO_HOST, value: "arangodb" }
+            - { name: ARANGO_PORT, value: "8529" }
+            - { name: ARANGO_USER, value: "root" }
+            - name: ARANGO_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: bitcomputer-secrets, key: ARANGO_ROOT_PASSWORD }
+          envFrom:
+            - configMapRef: { name: bitcomputer-config }
+            - secretRef: { name: bitcomputer-secrets }
+          resources:
+            requests: { cpu: 200m, memory: 1Gi }
+            limits: { memory: 2Gi }
+{{- end }}
+---
+{{- if and .Values.seed.xray.enabled .Values.ai.enabled }}
+# X-ray 코퍼스. 임베딩 계산에 torch 모델이 필요해 xraygraph 이미지에서 돈다 -
+# apps.xraygraph.image 를 그대로 재사용한다(별도 이미지를 만들지 않는다).
+#
+# 시더가 끝나면 벡터 인덱스를 만든다(rebuild=True). 순서가 중요하다 - 빈
+# 컬렉션에 만든 벡터 인덱스는 AQL 이 쓰지 못하는데 생성은 성공한 것처럼 보인다.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed-xray-{{ .Values.apps.xraygraph.image.tag }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "bitcomputer.labels" (dict "name" "seed-xray" "root" $) | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        workload: ai
+      tolerations:
+        - key: workload
+          operator: Equal
+          value: ai
+          effect: NoSchedule
+      containers:
+        - name: seed-xray
+          image: {{ include "bitcomputer.image" (dict "root" $ "image" .Values.apps.xraygraph.image) }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              python scripts/init_db.py
+              python scripts/seed_chexpert.py --split valid --frontal-only
+          envFrom:
+            - configMapRef: { name: bitcomputer-config }
+            - secretRef: { name: bitcomputer-secrets }
+          resources:
+            requests: { cpu: "1", memory: 3Gi }
+            limits: { memory: 6Gi }
+{{- end }}

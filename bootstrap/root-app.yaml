@@ -1,9 +1,12 @@
 # app-of-apps. **손으로 한 번만 적용한다.**
 #
+#   kubectl apply -f bootstrap/cluster-in-cluster.yaml     클러스터 ARN 등록 (먼저)
+#   kubectl apply -f bootstrap/appproject-default.yaml     sourceNamespaces
 #   kubectl apply -f bootstrap/root-app.yaml
 #
-# 이후 ArgoCD 가 overlays/<env> 아래의 Application 들을 스스로 발견해 관리한다.
-# 여기서 env 를 고르는 것이 배포 환경을 정하는 유일한 지점이다.
+# 이후 ArgoCD 가 argocd/ 아래의 Application 들을 스스로 발견해 관리한다.
+# argocd/root-app.yaml 이 이 파일과 내용이 같다 — sync 되는 순간부터는 그쪽이
+# 진본이고, 이 파일은 root Application 이 죽었을 때 다시 살리는 비상용 사본이다.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -18,14 +21,15 @@ spec:
   project: default
 
   source:
-    repoURL: https://github.com/HappyGladDelightedJoy/bitcomputer-gitops.git
+    repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/987622176301/ap-northeast-2/REPLACE-connection-id/HappyGladDelightedJoy/bitcomputer-gitops.git
     targetRevision: main
-    # prod 로 바꾸는 것이 프로모션이다. dev 는 CI 봇이 태그를 자동으로 올리고,
-    # prod 는 PR 로 승격한다.
-    path: overlays/dev
+    # argocd/ 안의 Application 들(플랫폼 컴포넌트 + bitcomputer + 이 root 자신)을
+    # 통째로 관리한다. 환경 승격은 여기가 아니라 envs/prod/values.yaml 과
+    # charts/bitcomputer 의 targetRevision 으로 한다.
+    path: argocd
 
   destination:
-    server: https://kubernetes.default.svc
+    name: in-cluster
     namespace: argocd
 
   syncPolicy:
