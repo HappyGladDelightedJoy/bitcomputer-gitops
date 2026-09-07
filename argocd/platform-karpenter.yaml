@@ -14,7 +14,7 @@ spec:
   project: default
 
   source:
-    repoURL: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror
+    repoURL: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/karpenter
     chart: karpenter
     targetRevision: 1.14.1
     helm:
