@@ -230,7 +230,7 @@ sync-wave 5 라 앱·ArangoDB 가 Healthy 가 된 뒤 돈다.
 
 ```
 책임      이 레포(gitops). 미러 목록과 Application 의 버전을 둘 다 쥔 쪽
-주기      월 1회 점검 + 컴포넌트(Karpenter · LB 컨트롤러 · ESO · metrics-server · ArangoDB)
+주기      월 1회 점검 + 컴포넌트(Karpenter · LB 컨트롤러 · ESO · ArangoDB)
           보안 공지가 나오면 즉시
 감지      ECR registry enhanced scanning(Inspector 지속 스캔) - infra 00-bootstrap/60-ecr-scanning.tf.
           push 시점만 보는 scan-on-push 로는 이미 올라간 미러의 새 CVE 를 못 잡는다

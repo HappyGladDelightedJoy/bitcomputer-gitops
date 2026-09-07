@@ -24,8 +24,6 @@ ECR_HOST="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
 # scripts/check-mirror-versions.sh 가 CI 에서 대조한다. 갱신 정책은 README
 # "미러 이미지 갱신".
 KARPENTER_VERSION="1.14.1"          # 이미지 · 차트 같은 번호
-METRICS_SERVER_IMAGE="v0.9.0"
-METRICS_SERVER_CHART="3.14.0"
 EXTERNAL_SECRETS_IMAGE="v2.10.0"
 EXTERNAL_SECRETS_CHART="2.10.0"
 LBC_IMAGE="v3.5.0"
@@ -113,9 +111,6 @@ main() {
   mirror_image "public.ecr.aws/karpenter/controller:${KARPENTER_VERSION}" \
     "emr/mirror/karpenter/controller" "${KARPENTER_VERSION}"
 
-  mirror_image "registry.k8s.io/metrics-server/metrics-server:${METRICS_SERVER_IMAGE}" \
-    "emr/mirror/metrics-server" "${METRICS_SERVER_IMAGE}"
-
   # external-secrets 는 controller·webhook·certController 셋 다 같은
   # 이미지(바이너리 하나, 서브커맨드로 갈림)를 쓴다. 한 번만 미러하면 된다.
   mirror_image "ghcr.io/external-secrets/external-secrets:${EXTERNAL_SECRETS_IMAGE}" \
@@ -144,10 +139,6 @@ main() {
 
   mirror_chart_oci "oci://ghcr.io/external-secrets/charts/external-secrets" \
     "${EXTERNAL_SECRETS_CHART}" "emr/mirror/external-secrets"
-
-  mirror_chart_repo "metrics-server" \
-    "https://kubernetes-sigs.github.io/metrics-server/" "${METRICS_SERVER_CHART}" \
-    "emr/mirror/metrics-server"
 
   log "완료"
 }
