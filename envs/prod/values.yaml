@@ -15,6 +15,10 @@ config:
   # 테라폼 output mq_amqps_endpoint (호스트만, 포트는 5671 고정 - values.yaml)
   RABBITMQ_HOST: "b-6e461f55-9ea1-4932-8d8d-9805e340566e.mq.ap-northeast-2.on.aws"
   SPRING_RABBITMQ_HOST: "b-6e461f55-9ea1-4932-8d8d-9805e340566e.mq.ap-northeast-2.on.aws"
+  # 테라폼 output cloudfront_domain_name. 차트 기본값 "*" 는 allowCredentials=true 와
+  # 조합이 안 된다(Spring 이 예외를 던져 브라우저 요청이 전부 401). 파드는 ALB 에서
+  # http 로 받으므로 https Origin 을 교차 출처로 보기 때문에 명시가 필요하다.
+  CORS_ALLOWED_ORIGINS: "https://d1dewy9op80k38.cloudfront.net"
 
 externalSecrets:
   rds:
