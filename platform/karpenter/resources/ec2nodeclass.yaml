@@ -32,7 +32,10 @@ spec:
     httpTokens: required
     httpPutResponseHopLimit: 2
   blockDeviceMappings:
-    - rootVolume: true
+    # deviceName 없이 rootVolume 만 주면 RunInstances 가 InvalidBlockDeviceMapping
+    # "Missing device name" 을 내고 NodeClass 가 Ready 가 안 된다. AL2023 루트는 /dev/xvda.
+    - deviceName: /dev/xvda
+      rootVolume: true
       ebs:
         volumeSize: 30Gi
         volumeType: gp3
