@@ -259,8 +259,12 @@ apps:
         memory: 768Mi
       limits:
         memory: 1536Mi
+    # min 2. 레플리카가 하나면 재기동할 때 ALB 에 남는 정상 타깃이 없어
+    # 그 사이 요청이 503 이 된다(2026-09-07 CORS 수정 재기동에서 겪음).
+    # ALB 는 새 파드가 헬스체크를 통과한 뒤에야 트래픽을 보내는데, 그때까지
+    # 옛 파드는 이미 draining 이다.
     autoscaling:
-      min: 1
+      min: 2
       max: 3
       cpu: 70
     volumes:
@@ -292,8 +296,10 @@ apps:
         memory: 256Mi
       limits:
         memory: 768Mi
+    # spring-boot 와 같은 이유로 min 2. 정문(ALB) 뒤에 있는 둘만 올린다 -
+    # 나머지는 spring-boot 가 클러스터 안에서 부르므로 재시도로 흡수된다.
     autoscaling:
-      min: 1
+      min: 2
       max: 3
       cpu: 70
 
