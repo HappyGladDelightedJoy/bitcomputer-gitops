@@ -31,6 +31,10 @@ spec:
           image:
             repository: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/karpenter/controller
             tag: "1.14.1"
+            # 차트 기본값은 업스트림 이미지의 digest 를 tag 뒤에 붙인다. 미러는
+            # docker pull/push 를 거치며 매니페스트가 바뀌어 digest 가 다르다 -
+            # 그대로 두면 ImagePullBackOff. 비워서 tag 로만 당긴다.
+            digest: ""
         # 차트 기본값은 2 — HA 용이다. system 노드그룹이 t3.medium 1~2대뿐이라
         # 과하다. 1로 낮춘다(replicas:1 이면 차트 기본 podAntiAffinity 의
         # hostname 분산 요구도 걸릴 일이 없다).
