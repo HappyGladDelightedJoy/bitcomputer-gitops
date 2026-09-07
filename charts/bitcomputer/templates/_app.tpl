@@ -57,6 +57,13 @@ spec:
       {{- $selector | nindent 6 }}
   template:
     metadata:
+      annotations:
+        # ConfigMap 은 envFrom 으로 주입된다 - 값이 바뀌어도 파드 환경변수는 기동
+        # 시점에 고정이라 재기동 없이는 반영되지 않는다. 렌더된 ConfigMap 의 해시를
+        # 파드 템플릿에 넣어 값이 바뀌면 Argo CD 가 롤링 업데이트를 하게 만든다.
+        # 시크릿은 ESO 가 클러스터에서 만들므로 여기서 해시를 낼 수 없다(회전 시
+        # 수동 재기동이 필요하다).
+        checksum/config: {{ include (print $root.Template.BasePath "/configmap.yaml") $root | sha256sum }}
       labels:
         {{- $selector | nindent 8 }}
     spec:
