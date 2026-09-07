@@ -53,6 +53,16 @@ config:
   SPRING_RABBITMQ_USERNAME: "emradmin"
   VALIDATION_RABBITMQ_REQUEST_QUEUE: "validation.prescription.request"
   VALIDATION_RABBITMQ_RESULT_QUEUE: "validation.prescription.result"
+  # 진단서 생성 job. Spring 이 요청 큐에 넣고 certificate-api 의 워커가 결과 큐로
+  # 돌려준다. 워커를 띄우는 스위치(CERTIFICATE_RABBITMQ_ENABLED)는 여기가 아니라
+  # certificate-api 의 env 에만 둔다 - 같은 이미지를 쓰는 prescription-api 까지
+  # 워커를 띄우지 않기 위해서다.
+  CERTIFICATE_RABBITMQ_REQUEST_QUEUE: "certificate.document.request"
+  CERTIFICATE_RABBITMQ_RESULT_QUEUE: "certificate.document.result"
+  # 워커가 한 건에 쓰는 예산. RabbitMQ heartbeat 60 x 2 = 120 미만이어야 한다.
+  CERTIFICATE_JOB_BUDGET_SECONDS: "110"
+  # Spring 의 sweeper 가 이 시간을 넘긴 RUNNING job 을 실패로 정리한다.
+  CERTIFICATE_JOB_STALE_MINUTES: "10"
   VALIDATION_SCHEDULER_ENABLED: "false"
 
   # ── ArangoDB (인클러스터) ───────────────────────────────────────────────
@@ -363,6 +373,13 @@ apps:
     port: 5001
     nodeGroup: general
     command: ["python", "-m", "uvicorn", "certificate_api:app", "--host", "0.0.0.0", "--port", "5001"]
+    # 진단서 생성을 job 으로 돌리는 스위치. 이 env 가 있을 때만 certificate_api 가
+    # pika 워커 스레드를 띄운다. prescription-api 는 같은 이미지지만 이 값이 없어
+    # 워커가 뜨지 않는다(compose 와 같은 구조). TLS 접속에 필요한 RABBITMQ_HOST ·
+    # PORT · USERNAME · SSL_ENABLED 는 공통 ConfigMap, 비밀번호는 ESO 시크릿이다.
+    env:
+      - name: CERTIFICATE_RABBITMQ_ENABLED
+        value: "true"
     probes:
       readiness:
         path: /health
