@@ -50,7 +50,10 @@ spec:
           # 기본은 꺼져 있다 — 켜지 않으면 GatewayClass 를 컨트롤러가 무시한다.
           featureGates:
             ALBGatewayAPI: true
-            NLBGatewayAPI: true
+            # NLB 게이트웨이는 TCPRoute·UDPRoute·TLSRoute(experimental 채널) CRD 를
+            # 요구한다. platform/gateway-api-crds 는 standard 채널만 넣으므로 켜면
+            # 컨트롤러가 "TLSRoute 캐시 sync 실패" 로 CrashLoop. 우리는 ALB 만 쓴다.
+            NLBGatewayAPI: false
 
   destination:
     name: in-cluster
