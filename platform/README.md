@@ -19,7 +19,7 @@ karpenter/resources/     EC2NodeClass default · NodePool general · NodePool ai
 | aws-load-balancer-controller | 미러 차트 3.5.0(=app v3.5.0) | ALB/NLB 를 Gateway API 로 만든다 |
 | external-secrets | 미러 차트 2.10.0 | Secrets Manager → K8s Secret |
 | external-secrets-store | 이 레포 (raw) | 위 컨트롤러가 쓸 ClusterSecretStore |
-| metrics-server | 미러 차트 3.14.0(=app v0.9.0) | HPA 가 보는 CPU 사용량 |
+| (metrics-server) | EKS 관리형 애드온. eksctl 이 기본 설치 | HPA 가 보는 CPU 사용량. 이 레포가 관리하지 않는다 |
 | karpenter | 미러 차트 1.14.1 | general·ai NodePool 을 보고 노드를 만든다 |
 | karpenter-resources | 이 레포 (raw) | EC2NodeClass·NodePool 정의 |
 
