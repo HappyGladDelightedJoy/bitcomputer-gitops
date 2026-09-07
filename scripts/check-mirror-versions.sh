@@ -30,8 +30,6 @@ check() {
 KARPENTER="$(get_var KARPENTER_VERSION)"
 check "karpenter chart"          "$KARPENTER"                       argocd/platform-karpenter.yaml                    '^[[:space:]]*targetRevision:'
 check "karpenter image"          "$KARPENTER"                       argocd/platform-karpenter.yaml                    '^[[:space:]]*tag:'
-check "metrics-server chart"     "$(get_var METRICS_SERVER_CHART)"  argocd/platform-metrics-server.yaml               '^[[:space:]]*targetRevision:'
-check "metrics-server image"     "$(get_var METRICS_SERVER_IMAGE)"  argocd/platform-metrics-server.yaml               '^[[:space:]]*tag:'
 check "external-secrets chart"   "$(get_var EXTERNAL_SECRETS_CHART)" argocd/platform-external-secrets.yaml            '^[[:space:]]*targetRevision:'
 check "external-secrets image"   "$(get_var EXTERNAL_SECRETS_IMAGE)" argocd/platform-external-secrets.yaml            '^[[:space:]]*tag:'
 check "lbc chart"                "$(get_var LBC_CHART)"             argocd/platform-aws-load-balancer-controller.yaml '^[[:space:]]*targetRevision:'

@@ -4,58 +4,58 @@
 # 태그만** 담는다 - 그 둘은 이 레포 밖(테라폼 apply, 이미지 빌드)에서 정해지고
 # 자주 바뀌어서다.
 #
-# 전부 REPLACE- 로 시작하는 자리표시자다. 설계 문서 3절 6번 순서대로
-# `terraform -chdir=environments/prod output` 값과 태그를 채운다.
+# 2026-09-07 prod 1·2차 apply 출력과 앱 main(b16471d3) 이미지 태그로 채웠다.
+# 값이 바뀌면 `terraform -chdir=environments/prod output` 으로 다시 맞춘다.
 
 config:
   # 테라폼 output rds_address
-  MYSQL_HOST: "REPLACE-rds_address"
+  MYSQL_HOST: "emr-platform-prod-rds.cdmawa6egx1q.ap-northeast-2.rds.amazonaws.com"
   # 테라폼 output redis_primary_endpoint
-  REDIS_HOST: "REPLACE-redis_primary_endpoint"
+  REDIS_HOST: "emr-platform-prod-redis.zh4abd.ng.0001.apn2.cache.amazonaws.com"
   # 테라폼 output mq_amqps_endpoint (호스트만, 포트는 5671 고정 - values.yaml)
-  RABBITMQ_HOST: "REPLACE-mq_amqps_endpoint"
-  SPRING_RABBITMQ_HOST: "REPLACE-mq_amqps_endpoint"
+  RABBITMQ_HOST: "b-6e461f55-9ea1-4932-8d8d-9805e340566e.mq.ap-northeast-2.on.aws"
+  SPRING_RABBITMQ_HOST: "b-6e461f55-9ea1-4932-8d8d-9805e340566e.mq.ap-northeast-2.on.aws"
 
 externalSecrets:
   rds:
     # 테라폼 output rds_master_user_secret_arn
-    secretArn: "REPLACE-rds_master_user_secret_arn"
+    secretArn: "arn:aws:secretsmanager:ap-northeast-2:987622176301:secret:rds!db-47284842-313a-4721-a4a1-c8ea0eff2d1b-LQo6Sk"
   mq:
     # 테라폼 output mq_secret_arn
-    secretArn: "REPLACE-mq_secret_arn"
+    secretArn: "arn:aws:secretsmanager:ap-northeast-2:987622176301:secret:emr-platform-prod/amazonmq-E63BDq"
 
 storage:
   efs:
     # 테라폼 output efs_id
-    fileSystemId: "REPLACE-efs_id"
+    fileSystemId: "fs-0a1fc4415405d0e5f"
 
 serviceAccounts:
   llmGateway:
     # eksctl cluster-prod.yaml 의 llm-gateway serviceAccounts 블록이 만드는
     # 역할의 ARN. 계정 987622176301 고정(설계 문서 1.10 절).
-    roleArn: "arn:aws:iam::987622176301:role/REPLACE-llm-gateway-irsa-role"
+    roleArn: "arn:aws:iam::987622176301:role/eksctl-emr-platform-prod-addon-iamserviceacco-Role1-Blo13b1Httm2"
 
 # 이미지 태그. 지금은 손으로 올린다(설계 문서 2.5 절 - 앱 레포 CI 가 이 파일을
 # 자동으로 bump 하는 것은 이번 범위 밖). sha-<커밋7> 형식을 쓴다 - latest 는
 # bitcomputer.image 헬퍼가 막는다.
 apps:
   spring-boot:
-    image: { tag: "REPLACE-sha7" }
+    image: { tag: "sha-b16471d" }
   frontend:
-    image: { tag: "REPLACE-sha7" }
+    image: { tag: "sha-b16471d" }
   llm-gateway:
-    image: { tag: "REPLACE-sha7" }
+    image: { tag: "sha-b16471d" }
   prescription-api:
-    image: { tag: "REPLACE-sha7" }
+    image: { tag: "sha-b16471d" }
   certificate-api:
-    image: { tag: "REPLACE-sha7" }
+    image: { tag: "sha-b16471d" }
   validation-agent:
-    image: { tag: "REPLACE-sha7" }
+    image: { tag: "sha-b16471d" }
   xraygraph:
-    image: { tag: "REPLACE-sha7" }
+    image: { tag: "sha-b16471d" }
   flask-radiology:
-    image: { tag: "REPLACE-sha7" }
+    image: { tag: "sha-b16471d" }
 
 seed:
   data:
-    image: { tag: "REPLACE-sha7" }
+    image: { tag: "sha-b16471d" }

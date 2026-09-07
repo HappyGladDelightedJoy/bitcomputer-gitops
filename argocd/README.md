@@ -56,7 +56,6 @@ write 권한은 어디에도 없다 — Capability Role 은 `codeconnections:Use
 | -3 | `gateway-api-crds` | 표준 CRD. 다른 모든 것보다 먼저 |
 | -2 | `aws-load-balancer-controller` | vpcId 손으로 채워야 함 |
 | -2 | `external-secrets` | serviceAccount 는 eksctl 생성분 재사용 |
-| -2 | `metrics-server` | |
 | -2 | `karpenter` | serviceAccount role-arn 은 테라폼 output |
 | -1 | `external-secrets-store` | ClusterSecretStore. 컨트롤러가 뜬 다음 |
 | -1 | `karpenter-resources` | EC2NodeClass·NodePool. 컨트롤러가 뜬 다음 |
