@@ -25,7 +25,7 @@ spec:
         clusterName: emr-platform-prod
         region: ap-northeast-2
         # 테라폼 10-network output 의 vpc_id 로 바꾼다.
-        vpcId: vpc-0dac81ce8f76ad7d5
+        vpcId: vpc-09f4dc6c752912565
         replicaCount: 1
         serviceAccount:
           # eksctl cluster-prod.yaml 의 wellKnown 서비스 어카운트가 IRSA 롤을
