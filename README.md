@@ -55,8 +55,8 @@ platform/                     클러스터 플랫폼 컴포넌트 중 raw 매니
                                ClusterSecretStore·Karpenter NodePool·ECR 자격증명 CronJob)
 argocd/                       app-of-apps + 각 Application 정의
 bootstrap/                    손으로 한 번 적용하는 셋: cluster secret · AppProject · root-app
-scripts/                      mirror-images.sh
-.github/workflows/chart.yml   lint · template · kubeconform, 태그 push 시 차트 패키징
+scripts/                      mirror-images.sh · check-mirror-versions.sh · check-chart-release.sh
+.github/workflows/chart.yml   lint · template · kubeconform · 릴리스 일관성, main 병합 시 태그 생성과 차트 발행
 README.md                     이 파일
 ```
 
@@ -76,7 +76,7 @@ README.md                     이 파일
 6  envs/prod/values.yaml 에 output 값 · 시크릿 emr-platform/prod/app 을 Secrets Manager 에 손으로
 7  Identity Center · CodeConnections 승인 → eksctl create capability(Argo CD) → infra enable_argocd_cluster_access=true
    → kubectl apply bootstrap/{cluster-in-cluster,appproject-default,root-app}.yaml
-8  chart-v0.1.0 태그 push → ECR 에 차트
+8  차트 버전을 올린 PR 이 병합되면 CI 가 chart-v* 태그를 만들고 ECR 에 발행한다
 9  ALB 생김 → infra apply enable_cloudfront=true alb_arn=…
 ```
 
@@ -92,7 +92,29 @@ README.md                     이 파일
 helm lint charts/bitcomputer
 helm lint charts/bitcomputer -f charts/bitcomputer/values-gcp-dr.yaml
 helm template t charts/bitcomputer > prod-render.yaml
+bash scripts/check-chart-release.sh
 ```
+
+### 차트를 고칠 때
+
+**같은 PR 에서 두 값을 함께 올린다.** `charts/bitcomputer/Chart.yaml` 의
+`version` 과 `argocd/platform-bitcomputer.yaml` 의 차트 `targetRevision`.
+`scripts/check-chart-release.sh` 가 CI 에서 둘의 일치를 강제하고, 차트를
+고쳤는데 이미 발행된 버전을 그대로 둔 PR 도 막는다(ECR 저장소가 IMMUTABLE 이라
+같은 버전을 덮어쓸 수 없다).
+
+**태그는 사람이 만들지 않는다.** 병합되면 `chart.yml` 의 publish 잡이
+`chart-v<version>` 태그를 만들고 그 자리에서 ECR 에 발행한다. 태그 생성과 발행을
+같은 잡에 둔 이유는 `GITHUB_TOKEN` 으로 만든 태그가 다른 워크플로를 트리거하지
+않기 때문이다(재귀 방지) - 태그만 만들고 발행을 태그 트리거에 맡기면 차트가
+영원히 안 올라간다. 발행이 끝난 뒤에 태그를 만드는 순서도 같은 이유다.
+
+`chart-v*` 태그를 손으로 미는 예전 방식도 그대로 동작한다. 그때는 태그 번호와
+`Chart.yaml` version 이 다르면 막힌다.
+
+**이미지 태그만 바꿀 때는 차트 버전을 올리지 않는다.** Argo CD 가 차트는 ECR 에서
+버전 고정으로, 값은 git main 에서 읽는다(`argocd/platform-bitcomputer.yaml` 의
+소스 둘). `envs/prod/values.yaml` 만 바꾸면 그대로 반영된다.
 
 차트는 2026-09-01~03 EKS PoC 에서 실제로 돌린 매니페스트를 옮긴 것이다. PoC
 클러스터와 그 매니페스트(`poc/`, `values-poc.yaml`)는 검증을 마치고 지웠다.
