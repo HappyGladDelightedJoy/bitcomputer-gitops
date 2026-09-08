@@ -43,6 +43,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # 차트 변경 여부를 base 와 비교하고 기존 chart-v* 태그를 조회한다.
+          fetch-depth: 0
 
       - name: helm 설치
         run: |
@@ -107,54 +110,125 @@ jobs:
             -kubernetes-version "${KUBERNETES_VERSION}" \
             -summary platform bootstrap argocd
 
+      # Chart.yaml version 과 Application targetRevision 이 어긋나면 여기서 막는다.
+      # PR 이면 차트를 고치고도 버전을 안 올린 경우까지 본다 - 병합 뒤 태그 생성과
+      # 발행은 publish 잡이 자동으로 하므로 사람이 챙길 것은 이 두 값뿐이다.
+      - name: 차트 릴리스 일관성 확인
+        env:
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            bash scripts/check-chart-release.sh --changed-vs "$BASE_REF"
+          else
+            bash scripts/check-chart-release.sh
+          fi
+
   publish:
     needs: lint
-    # chart-v* 태그에서만 돈다. envs/prod/values.yaml 의 이미지 태그를 올리는
-    # 것은 이미지 게시 보고서를 확인한 사람이 별도 PR로 진행한다.
-    if: startsWith(github.ref, 'refs/tags/chart-v')
+    # 두 경로로 들어온다.
+    #
+    #   main push  Chart.yaml version 이 아직 발행되지 않았으면 태그를 만들고
+    #              그 자리에서 발행한다. 사람이 태그를 찍는 단계를 없앤다.
+    #   chart-v*   사람이 직접 태그를 밀었을 때. 예전 방식이 계속 동작한다.
+    #
+    # **태그 생성과 발행을 같은 잡에 둔 이유.** GITHUB_TOKEN 으로 만든 태그는
+    # 다른 워크플로를 트리거하지 않는다(재귀 방지). 태그만 만들고 발행을 태그
+    # 트리거에 맡기면 태그는 생기는데 차트가 ECR 에 영원히 안 올라간다.
+    if: >-
+      startsWith(github.ref, 'refs/tags/chart-v')
+      || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      # main 경로에서 chart-v* 태그를 만든다. 태그 외의 ref 는 쓰지 않는다.
+      contents: write
       # ECR OIDC 로그인에 쓴다. 장기 자격증명을 이 레포에 두지 않는다.
       id-token: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # 이미 발행된 버전인지 태그로 판별한다.
+          fetch-depth: 0
+
+      # 발행 여부와 버전을 여기서 정한다. 아래 스텝은 전부 이 결과를 따른다.
+      #
+      # 역할 ARN 이 없으면 아무것도 하지 않는다 - 태그만 만들어 두면 다음 실행이
+      # "이미 발행됨" 으로 판단해 그 버전이 영영 ECR 에 못 올라간다.
+      - id: plan
+        name: 발행 대상 판별
+        env:
+          ROLE_ARN: ${{ vars.AWS_GITOPS_ROLE_ARN }}
+        run: |
+          set -euo pipefail
+          version="$(awk '$1 == "version:" { print $2; exit }' charts/bitcomputer/Chart.yaml)"
+          [ -n "$version" ] || { echo "::error::Chart.yaml 에서 version 을 읽지 못했다"; exit 1; }
+
+          if [ -z "$ROLE_ARN" ]; then
+            echo "::notice::publish NOT_RUN - vars.AWS_GITOPS_ROLE_ARN 미설정. 태그도 만들지 않는다."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "${GITHUB_REF}" != "${GITHUB_REF#refs/tags/chart-v}" ]; then
+            tag="${GITHUB_REF#refs/tags/chart-v}"
+            if [ "$tag" != "$version" ]; then
+              echo "::error::태그(chart-v${tag})와 Chart.yaml version(${version})이 다르다"
+              exit 1
+            fi
+            echo "version=${version}" >> "$GITHUB_OUTPUT"
+            echo "tag=false" >> "$GITHUB_OUTPUT"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if git rev-parse --verify --quiet "refs/tags/chart-v${version}" >/dev/null; then
+            echo "::notice::chart-v${version} 이 이미 있다. 발행하지 않는다."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=true" >> "$GITHUB_OUTPUT"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
 
       - name: helm 설치
+        if: steps.plan.outputs.publish == 'true'
         run: |
           curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 -o get_helm.sh
           chmod +x get_helm.sh
           ./get_helm.sh --version "${HELM_VERSION}"
           rm get_helm.sh
 
-      # **태그와 Chart.yaml version 이 다르면 여기서 막는다.** 둘이 어긋나면
-      # ECR 에 올라간 차트 버전과 git 태그가 가리키는 소스가 서로 다른 상황이
-      # 생긴다 - "chart-v0.1.0 을 보면 무엇이 배포됐는지 알 수 있다" 는 전제가
-      # 깨진다.
-      - name: 태그와 Chart.yaml version 일치 확인
-        run: |
-          tag="${GITHUB_REF#refs/tags/chart-v}"
-          chart_version="$(sed -n 's/^version:[[:space:]]*//p' charts/bitcomputer/Chart.yaml)"
-          if [ "${tag}" != "${chart_version}" ]; then
-            echo "::error::태그(chart-v${tag})와 Chart.yaml version(${chart_version})이 다르다"
-            exit 1
-          fi
-
       - name: AWS 자격증명 (OIDC)
+        if: steps.plan.outputs.publish == 'true'
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
         with:
           role-to-assume: ${{ vars.AWS_GITOPS_ROLE_ARN }}
           aws-region: ap-northeast-2
 
       - name: ECR 로그인 (OCI 헬름 레지스트리)
+        if: steps.plan.outputs.publish == 'true'
         uses: aws-actions/amazon-ecr-login@03f1aad4c6c7ffd436567f42f9384779290529bd # v2
 
       - name: helm package
-        run: |
-          tag="${GITHUB_REF#refs/tags/chart-v}"
-          helm package charts/bitcomputer --version "${tag}"
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: helm package charts/bitcomputer --version "${VERSION}"
 
       - name: helm push
+        if: steps.plan.outputs.publish == 'true'
         run: |
           pkg="$(ls bitcomputer-*.tgz)"
           helm push "${pkg}" oci://987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/charts
+
+      # 발행이 끝난 뒤에 태그를 만든다. 순서를 뒤집으면 push 가 실패했을 때
+      # 태그만 남아 그 버전이 다시는 발행되지 않는다.
+      - name: chart-v 태그 생성
+        if: steps.plan.outputs.publish == 'true' && steps.plan.outputs.tag == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${GITHUB_REPOSITORY}/git/refs"             -f ref="refs/tags/chart-v${VERSION}" -f sha="${GITHUB_SHA}" >/dev/null
+          echo "::notice::chart-v${VERSION} 태그를 만들고 ECR 에 발행했다."
