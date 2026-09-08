@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# 인터넷이 있는 곳(노트북 · GitHub Actions 러너)에서 딱 한 번 손으로 돌린다.
+# 인터넷이 있는 곳에서 돌린다. 평소에는 gitops 레포의 mirror 워크플로가
+# 대신 돌린다(Actions > mirror > Run workflow). 노트북에서 직접 돌려도 결과는
+# 같다 - 계정과 리전만 환경변수로 맞추면 된다.
 # emr-platform-prod 클러스터 노드에는 NAT 가 없어 퍼블릭 레지스트리에 직접
 # 닿지 못한다 — 여기서 ECR(emr/mirror/*, emr/mirror/*/*)로 미리 복사해 둔
 # 것만 클러스터가 당길 수 있다.
@@ -7,9 +9,6 @@
 # ArgoCD 는 EKS Capability(관리형)라 클러스터에 이미지가 없다 — argocd·redis·
 # aws-cli 미러는 만들지 않는다(2026-09-04). ArgoCD 가 여기 미러 차트를 읽는
 # 것은 Capability Role 의 ECR pull 권한으로, repo secret 없이 된다.
-#
-# **이 스크립트는 실행하지 않는다.** (구현 검증 범위 밖 — 구축 순서 2번에서
-# 사람이 돈다.) bash -n 문법 검사만 통과하면 된다.
 #
 # 멱등성: ECR 저장소가 IMMUTABLE 이라 같은 태그를 두 번 push 하면 실패한다.
 # 그래서 push 전에 `aws ecr describe-images` 로 태그가 이미 있는지 먼저 본다.

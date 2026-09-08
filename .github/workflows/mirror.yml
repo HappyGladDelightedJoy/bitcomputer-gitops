@@ -1,0 +1,94 @@
+# 서드파티 미러를 ECR 로 복사한다. 런북 3단계를 노트북에서 걷어낸 것이다.
+#
+# 클러스터 노드에 NAT 가 없어 퍼블릭 레지스트리에 직접 닿지 못한다. 여기서
+# 미리 복사해 둔 것만 당길 수 있다. 스크립트는 멱등이다 - 미러 저장소가
+# IMMUTABLE 이라 push 전에 태그가 이미 있는지 보고 건너뛴다. 그래서 몇 번을
+# 돌려도 안전하고, 버전을 올린 뒤 다시 돌리면 새 것만 올라간다.
+#
+# 자격증명은 chart.yml 과 나뉜다. 이 워크플로는 emr/mirror/* 에만 쓸 수 있는
+# 별도 역할(AWS_MIRROR_ROLE_ARN)을 assume 한다. 차트 발행 역할에 미러 권한을
+# 얹지 않는 이유는 infra 레포 00-bootstrap/37-github-oidc-mirror.tf 에 있다.
+#
+# 사람이 dispatch 로만 돌린다. 미러 갱신은 argocd/platform-*.yaml 의 버전
+# 변경과 짝이라 자동 트리거를 두면 어느 쪽이 먼저인지 흐려진다.
+name: mirror
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  HELM_VERSION: v3.19.0
+  AWS_REGION: ap-northeast-2
+
+jobs:
+  mirror:
+    # main 에서만. 신뢰 정책도 main 만 허용하므로 다른 ref 는 어차피 거부된다.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      # ECR OIDC 로그인에 쓴다. 장기 자격증명을 이 레포에 두지 않는다.
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: 미러 역할이 등록돼 있는지 확인
+        env:
+          MIRROR_ROLE_ARN: ${{ vars.AWS_MIRROR_ROLE_ARN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MIRROR_ROLE_ARN}" ]; then
+            echo "::error::vars.AWS_MIRROR_ROLE_ARN 이 없다. 00-bootstrap 의 github_actions_mirror_role_arn 출력을 넣는다."
+            exit 1
+          fi
+
+      # 미러할 버전과 Application 이 당길 버전이 어긋난 채로 밀면, ECR 에 없는
+      # 태그를 참조하게 된다. 자격증명을 받기 전에 먼저 막는다.
+      - name: 미러 버전과 Application 대조
+        run: bash scripts/check-mirror-versions.sh
+
+      - name: helm 설치
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 -o get_helm.sh
+          chmod +x get_helm.sh
+          ./get_helm.sh --version "${HELM_VERSION}"
+          rm get_helm.sh
+
+      - name: AWS 자격증명 (OIDC)
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          role-to-assume: ${{ vars.AWS_MIRROR_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: mirror-${{ github.run_id }}
+
+      - name: 미러 실행
+        env:
+          AWS_REGION: ${{ env.AWS_REGION }}
+          AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+        run: bash scripts/mirror-images.sh
+
+      - name: 미러된 태그 확인
+        env:
+          AWS_REGION: ${{ env.AWS_REGION }}
+        run: |
+          set -euo pipefail
+          {
+            echo '| 저장소 | 태그 |'
+            echo '|---|---|'
+            for repository in \
+              emr/mirror/arangodb \
+              emr/mirror/aws-load-balancer-controller \
+              emr/mirror/external-secrets \
+              emr/mirror/karpenter/controller \
+              emr/mirror/karpenter/karpenter; do
+              tags="$(aws ecr describe-images --region "$AWS_REGION" --repository-name "$repository" \
+                --query 'sort_by(imageDetails,&imagePushedAt)[].imageTags[]' --output text | tr '\t' ' ')"
+              echo "| \`${repository}\` | ${tags:-(없음)} |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
