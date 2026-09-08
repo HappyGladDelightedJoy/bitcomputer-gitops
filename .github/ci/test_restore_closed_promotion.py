@@ -76,7 +76,7 @@ class MemoryAPI:
     def values(self, sha):
         return self.values_by_sha[sha]
 
-    def opened(self):
+    def opened(self, branch=BRANCH):
         return copy.deepcopy(self.open_prs)
 
     def request(self, method, path, data=None):
@@ -93,17 +93,36 @@ class MemoryAPI:
                 self.before_commit()
             self.new_message = data['message']
             return {'sha': 'n' * 40}
-        if (method, path) == ('PATCH', 'git/refs/heads/' + BRANCH):
+        if method == 'PATCH' and path.startswith('git/refs/heads/'):
+            branch = path.removeprefix('git/refs/heads/')
             if self.before_patch:
                 self.before_patch()
-            if self.refs[BRANCH] != 'h' * 40:
+            if self.refs[branch] != 'h' * 40:
                 raise ValueError('non-fast-forward')
-            self.refs[BRANCH] = data['sha']
+            self.refs[branch] = data['sha']
             return {}
         raise AssertionError(f'허용되지 않은 호출: {method} {path}')
 
 
 class RestorationTests(unittest.TestCase):
+    def test_run_specific_branch_is_restored_without_touching_legacy_branch(self):
+        branch = BRANCH + '-34174347406'
+        self.api.pr['head']['ref'] = branch
+        self.api.event['pull_request']['head']['ref'] = branch
+        self.api.refs[branch] = 'h' * 40
+        self.assertEqual(self.restore(), 'restored')
+        self.assertEqual(self.api.refs[BRANCH], 'h' * 40)
+        self.assertEqual(self.api.refs[branch], 'n' * 40)
+
+    def test_human_owned_pr_without_markers_is_preserved(self):
+        self.api.pr['body'] = self.api.event['pull_request']['body'] = '사람이 인수한 제안'
+        self.assertEqual(self.restore(), 'human-owned')
+        self.assertEqual(self.api.writes, [])
+
+    def test_human_head_commit_is_preserved(self):
+        self.api.head_message = '수동 변경'
+        self.assertEqual(self.restore(), 'human-owned')
+        self.assertEqual(self.api.writes, [])
     def test_unregistered_service_image_tag_is_not_silently_ignored(self):
         values = BASE.replace('apps:\n', 'apps:\n  new-service:\n    image: { tag: "sha-aaaaaaa" }\n', 1)
         with self.assertRaisesRegex(ValueError, '등록'):
@@ -188,12 +207,6 @@ class RestorationTests(unittest.TestCase):
         self.assertIn(f'EMR-Source: {C}', self.api.new_message)
         self.assertIn(f'EMR-Source: {B}', self.api.pr['body'])
 
-    def test_human_head_commit_requires_review(self):
-        self.api.head_message = 'human adjustment'
-        with self.assertRaisesRegex(ValueError, '자동'):
-            self.restore()
-        self.assertEqual(self.api.writes, [])
-
     def test_concurrent_main_branch_or_pr_change_prevents_branch_write(self):
         for mutation in (lambda: self.api.refs.update(main='x' * 40),
                          lambda: self.api.refs.update({BRANCH: 'x' * 40}),
@@ -239,6 +252,14 @@ class RestorationTests(unittest.TestCase):
 
 
 class BoundaryTests(unittest.TestCase):
+    def test_chart_workflow_checks_image_inventory_without_a_second_full_suite(self):
+        import yaml
+        root = Path(__file__).parents[2]
+        workflow = yaml.safe_load((root / '.github/workflows/chart.yml').read_text(encoding='utf-8'))
+        steps = workflow['jobs']['lint']['steps']
+        command = 'test_restore_closed_promotion.BoundaryTests.test_chart_defaults_and_prod_have_exactly_the_registered_fields'
+        self.assertTrue(any(command in step.get('run', '') for step in steps))
+
     def test_chart_defaults_and_prod_have_exactly_the_registered_fields(self):
         root = Path(__file__).parents[2]
         chart = (root / 'charts/bitcomputer/values.yaml').read_text(encoding='utf-8')
@@ -289,6 +310,8 @@ class BoundaryTests(unittest.TestCase):
                 return node.value
             if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.And):
                 return all(evaluate(child) for child in node.values)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 'startsWith':
+                return evaluate(node.args[0]).startswith(evaluate(node.args[1]))
             if isinstance(node, ast.Compare) and len(node.ops) == 1 and isinstance(node.ops[0], ast.Eq):
                 return evaluate(node.left) == evaluate(node.comparators[0])
             raise AssertionError('검증되지 않은 workflow 조건식')

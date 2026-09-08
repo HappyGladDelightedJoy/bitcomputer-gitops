@@ -6,17 +6,13 @@ on:
     paths:
       - '.github/ci/**'
       - '.github/workflows/restore-closed-promotion.yml'
-      - '.github/workflows/gitops-job-recovery.yml'
-      - 'envs/prod/values.yaml'
-      - 'charts/bitcomputer/**'
+      - '.github/workflows/chart.yml'
   push:
     branches: [main]
     paths:
       - '.github/ci/**'
       - '.github/workflows/restore-closed-promotion.yml'
-      - '.github/workflows/gitops-job-recovery.yml'
-      - 'envs/prod/values.yaml'
-      - 'charts/bitcomputer/**'
+      - '.github/workflows/chart.yml'
   # main의 신뢰한 코드만 실행한다. 종료된 PR의 소스는 checkout하지 않는다.
   pull_request_target:
     branches: [main]
@@ -48,7 +44,7 @@ jobs:
       && github.event.action == 'closed'
       && github.event.pull_request.merged == false
       && github.event.pull_request.head.repo.full_name == github.repository
-      && github.event.pull_request.head.ref == 'automation/emr-prod-images'
+      && startsWith(github.event.pull_request.head.ref, 'automation/emr-prod-images')
       && github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 5

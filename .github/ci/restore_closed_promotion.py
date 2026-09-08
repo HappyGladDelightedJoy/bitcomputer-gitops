@@ -30,6 +30,10 @@ def ensure(condition, message):
         raise ValueError(message)
 
 
+def managed_branch(branch):
+    return isinstance(branch, str) and re.fullmatch(re.escape(BRANCH) + r'(?:-[1-9][0-9]*)?', branch) is not None
+
+
 def metadata(text):
     sources = re.findall(r'EMR-Source: ([0-9a-f]{40})(?:\s|$)', text)
     proposals = re.findall(r'EMR-Proposal: ([0-9a-f]{32})(?:\s|$)', text)
@@ -86,7 +90,7 @@ def restore_values(branch_values, main_values):
 
 def target(pr):
     return (pr.get('state') == 'closed' and pr.get('merged') is False and not pr.get('merged_at')
-            and pr.get('head', {}).get('ref') == BRANCH
+            and managed_branch(pr.get('head', {}).get('ref'))
             and (pr.get('head', {}).get('repo') or {}).get('full_name') == REPO
             and pr.get('base', {}).get('ref') == 'main'
             and (pr.get('base', {}).get('repo') or {}).get('full_name') == REPO)
@@ -97,21 +101,24 @@ def restore(api, event, dry_run=False):
     if event.get('action') != 'closed' or (event.get('repository') or {}).get('full_name') != REPO or not target(original):
         return 'ignored'
     number = event.get('number')
+    branch = original['head']['ref']
+    api.branch = branch
     ensure(type(number) is int and number > 0 and number == original.get('number'), '잘못된 PR 번호')
     pr = api.request('GET', f'pulls/{number}')
     if not target(pr) or pr.get('closed_at') != original.get('closed_at'):
         return 'ignored'
     for item in (original, pr):
-        ensure(BODY_START in (item.get('body') or '') and BODY_END in (item.get('body') or ''),
-               '자동 생성한 배포 PR을 식별할 수 없습니다.')
+        if BODY_START not in (item.get('body') or '') or BODY_END not in (item.get('body') or ''):
+            return 'human-owned'
     _, proposal = metadata(pr['body'])
-    if proposal != metadata(original['body'])[1] or api.opened():
+    if proposal != metadata(original['body'])[1] or api.opened(branch):
         return 'new-proposal'
-    head = api.ref(BRANCH)
+    head = api.ref(branch)
     if not head:
         return 'branch-missing'
     commit = api.request('GET', f'git/commits/{head}')
-    ensure(MARKER in commit['message'].splitlines(), '자동 배포 브랜치의 마지막 커밋을 확인해야 합니다.')
+    if MARKER not in commit['message'].splitlines():
+        return 'human-owned'
     source, head_proposal = metadata(commit['message'])
     if head_proposal != proposal:
         return 'new-proposal'
@@ -122,7 +129,7 @@ def restore(api, event, dry_run=False):
 
     def unchanged():
         current = api.request('GET', f'pulls/{number}')
-        ensure(api.ref('main') == main and api.ref(BRANCH) == head and not api.opened()
+        ensure(api.ref('main') == main and api.ref(branch) == head and not api.opened(branch)
                and target(current) and current.get('closed_at') == pr.get('closed_at')
                and current.get('body') == pr.get('body')
                and current['head']['sha'] == pr['head']['sha'],
@@ -142,10 +149,10 @@ def restore(api, event, dry_run=False):
         author=dict(name='github-actions[bot]', email='41898282+github-actions[bot]@users.noreply.github.com')))
     # main/PR 비교와 ref 갱신은 GitHub에서 원자적이지 않다. 재확인하고 fast-forward만 허용한다.
     unchanged()
-    api.request('PATCH', f'git/refs/heads/{BRANCH}', dict(sha=restored['sha'], force=False))
+    api.request('PATCH', f'git/refs/heads/{branch}', dict(sha=restored['sha'], force=False))
     current = api.request('GET', f'pulls/{number}')
     ensure(target(current) and current.get('closed_at') == pr.get('closed_at')
-           and current.get('body') == pr.get('body') and not api.opened(),
+           and current.get('body') == pr.get('body') and not api.opened(branch),
            '복원 커밋 반영 중 PR 상태가 변경됐습니다. 현재 PR과 브랜치를 확인하세요.')
     return 'restored'
 
@@ -154,11 +161,13 @@ class GitHub:
     def __init__(self, token):
         ensure(bool(token), 'GitHub 토큰이 없습니다.')
         self.token = token
+        self.branch = BRANCH
 
     def request(self, method, path, data=None, missing=False):
         if method != 'GET':
             ensure((method, path) in {('POST', 'git/trees'), ('POST', 'git/commits'),
-                                      ('PATCH', f'git/refs/heads/{BRANCH}')}, '허용되지 않은 GitHub 쓰기')
+                                      ('PATCH', f'git/refs/heads/{self.branch}')}
+                   and managed_branch(self.branch), '허용되지 않은 GitHub 쓰기')
             if method == 'PATCH':
                 ensure(data.get('force') is False, '강제 갱신은 허용하지 않습니다.')
             if path == 'git/trees':
@@ -185,8 +194,8 @@ class GitHub:
         ensure(data.get('type') == 'file' and data.get('encoding') == 'base64', 'prod values 파일 확인 실패')
         return base64.b64decode(data['content']).decode('utf-8')
 
-    def opened(self):
-        query = urllib.parse.urlencode(dict(state='open', head=f'HappyGladDelightedJoy:{BRANCH}', base='main'))
+    def opened(self, branch):
+        query = urllib.parse.urlencode(dict(state='open', head=f'{REPO.split("/")[0]}:{branch}', base='main'))
         return self.request('GET', 'pulls?' + query)
 
 
