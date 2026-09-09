@@ -18,7 +18,7 @@ config:
   # 테라폼 output cloudfront_domain_name. 차트 기본값 "*" 는 allowCredentials=true 와
   # 조합이 안 된다(Spring 이 예외를 던져 브라우저 요청이 전부 401). 파드는 ALB 에서
   # http 로 받으므로 https Origin 을 교차 출처로 보기 때문에 명시가 필요하다.
-  CORS_ALLOWED_ORIGINS: "https://d3umjwq5oufkmz.cloudfront.net"
+  CORS_ALLOWED_ORIGINS: "https://d13zabjxpbn20c.cloudfront.net"
 
 externalSecrets:
   rds:
