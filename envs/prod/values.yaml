@@ -18,7 +18,10 @@ config:
   # 테라폼 output cloudfront_domain_name. 차트 기본값 "*" 는 allowCredentials=true 와
   # 조합이 안 된다(Spring 이 예외를 던져 브라우저 요청이 전부 401). 파드는 ALB 에서
   # http 로 받으므로 https Origin 을 교차 출처로 보기 때문에 명시가 필요하다.
-  CORS_ALLOWED_ORIGINS: "https://d3o2k83vxrbaj2.cloudfront.net"
+  # 쉼표로 여러 개를 준다(SecurityConfig 가 "\s*,\s*" 로 자른다). 와일드카드
+  # 서브도메인은 못 쓴다 - setAllowedOrigins 는 정확히 일치만 본다. 새 서브도메인을
+  # 쓰려면 여기에 그 호스트를 그대로 적는다.
+  CORS_ALLOWED_ORIGINS: "https://d3o2k83vxrbaj2.cloudfront.net,https://www.bespin-global.cloud"
 
 externalSecrets:
   rds:
