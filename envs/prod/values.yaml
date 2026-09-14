@@ -13,8 +13,8 @@ config:
   # 테라폼 output redis_primary_endpoint
   REDIS_HOST: "emr-platform-prod-redis.zh4abd.ng.0001.apn2.cache.amazonaws.com"
   # 테라폼 output mq_amqps_endpoint (호스트만, 포트는 5671 고정 - values.yaml)
-  RABBITMQ_HOST: "b-dcf2ba34-5d23-45ed-8f37-ae4793d9e365.mq.ap-northeast-2.on.aws"
-  SPRING_RABBITMQ_HOST: "b-dcf2ba34-5d23-45ed-8f37-ae4793d9e365.mq.ap-northeast-2.on.aws"
+  RABBITMQ_HOST: "b-105ee66b-725d-4f99-9a63-9d1b5d57050c.mq.ap-northeast-2.on.aws"
+  SPRING_RABBITMQ_HOST: "b-105ee66b-725d-4f99-9a63-9d1b5d57050c.mq.ap-northeast-2.on.aws"
   # 테라폼 output cloudfront_domain_name. 차트 기본값 "*" 는 allowCredentials=true 와
   # 조합이 안 된다(Spring 이 예외를 던져 브라우저 요청이 전부 401). 파드는 ALB 에서
   # http 로 받으므로 https Origin 을 교차 출처로 보기 때문에 명시가 필요하다.
@@ -26,21 +26,21 @@ config:
 externalSecrets:
   rds:
     # 테라폼 output rds_master_user_secret_arn
-    secretArn: "arn:aws:secretsmanager:ap-northeast-2:987622176301:secret:rds!db-43713a68-607a-4ef8-9ac8-5e1e5c233a07-E2PBK9"
+    secretArn: "arn:aws:secretsmanager:ap-northeast-2:987622176301:secret:rds!db-2b5a334c-e668-42ed-8806-37fbe49d228a-hAyv9m"
   mq:
     # 테라폼 output mq_secret_arn
-    secretArn: "arn:aws:secretsmanager:ap-northeast-2:987622176301:secret:emr-platform-prod/amazonmq-E63BDq"
+    secretArn: "arn:aws:secretsmanager:ap-northeast-2:987622176301:secret:emr-platform-prod/amazonmq-b5xgSX"
 
 storage:
   efs:
     # 테라폼 output efs_id
-    fileSystemId: "fs-0ead07f1826b1dcff"
+    fileSystemId: "fs-00a1c7a06801edf75"
 
 serviceAccounts:
   llmGateway:
     # eksctl cluster-prod.yaml 의 llm-gateway serviceAccounts 블록이 만드는
     # 역할의 ARN. 계정 987622176301 고정(설계 문서 1.10 절).
-    roleArn: "arn:aws:iam::987622176301:role/eksctl-emr-platform-prod-addon-iamserviceacco-Role1-V4J56M2BwV9P"
+    roleArn: "arn:aws:iam::987622176301:role/eksctl-emr-platform-prod-addon-iamserviceacco-Role1-8CKWYxBnXOOT"
 
 # 이미지 태그. 지금은 손으로 올린다(설계 문서 2.5 절 - 앱 레포 CI 가 이 파일을
 # 자동으로 bump 하는 것은 이번 범위 밖). sha-<커밋7> 형식을 쓴다 - latest 는
