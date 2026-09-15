@@ -24,6 +24,10 @@ spec:
           # Karpenter 관례: 인터럽션 큐 이름 = 클러스터 이름
           # (테라폼 modules/45-karpenter/40-interruption.tf).
           interruptionQueue: emr-platform-prod
+          # NAT 없는 VPC 라 pricing·IAM API 로 가는 경로가 없다 - 끄면 가격 조회가
+          # 타임아웃까지 가격표 쓰기 잠금을 쥐고 있어 첫 NodeClass Ready 가 늦어지고,
+          # EC2NodeClass finalizer 도 IAM 에서 걸린다.
+          isolatedVPC: true
         serviceAccount:
           annotations:
             eks.amazonaws.com/role-arn: arn:aws:iam::987622176301:role/emr-platform-prod-karpenter-controller
