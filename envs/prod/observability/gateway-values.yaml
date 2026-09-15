@@ -111,6 +111,10 @@ alternateConfig:
       send_batch_max_size: 2000
     # 앱 자동 계측이 싣는 원시 경로·쿼리(환자 id·이름)와 예외 메시지·스택을 Datadog 으로
     # 나가기 전에 지운다. http.route(템플릿)와 exception.type 은 남는다.
+    #
+    # Redis 스팬의 명령 문장도 지운다. 자바 에이전트 sanitizer 는 EXISTS·DEL 같은 명령의
+    # 키를 그대로 남기는데, 앱의 토큰 블랙리스트 키가 "blacklist:<JWT 원문>" 이다. 옛
+    # semconv(db.system·db.statement)와 새 semconv(db.system.name·db.query.text)를 둘 다 본다.
     transform/redact:
       error_mode: ignore
       trace_statements:
@@ -121,6 +125,8 @@ alternateConfig:
             - delete_key(attributes, "url.path")
             - delete_key(attributes, "http.url")
             - delete_key(attributes, "http.target")
+            - delete_key(attributes, "db.statement") where attributes["db.system"] == "redis"
+            - delete_key(attributes, "db.query.text") where attributes["db.system.name"] == "redis"
             - set(status.message, "")
         - context: spanevent
           statements:

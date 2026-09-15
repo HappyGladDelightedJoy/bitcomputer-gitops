@@ -188,9 +188,16 @@ class GatewayContract(_Rendered):
         cfg = self.config["gateway"]
         self.assertEqual(cfg["service"]["pipelines"]["traces"]["processors"], ["memory_limiter", "transform/redact"])
         text = yaml.safe_dump(cfg["processors"]["transform/redact"])
-        for key in ("url.query", "url.full", "url.path", "http.url", "http.target", "exception.message", "exception.stacktrace"):
+        for key in ("url.query", "url.full", "url.path", "http.url", "http.target", "db.statement", "db.query.text",
+                    "exception.message", "exception.stacktrace"):
             with self.subTest(key=key):
                 self.assertIn(f'"{key}"', text)
+        # Redis 명령 문장에는 토큰 블랙리스트 키("blacklist:<JWT>")가 실린다. 옛·새 semconv 둘 다 지운다.
+        span = next(s for s in cfg["processors"]["transform/redact"]["trace_statements"] if s["context"] == "span")
+        self.assertIn('delete_key(attributes, "db.statement") where attributes["db.system"] == "redis"',
+                      span["statements"])
+        self.assertIn('delete_key(attributes, "db.query.text") where attributes["db.system.name"] == "redis"',
+                      span["statements"])
 
 
 class NodeContract(_Rendered):
