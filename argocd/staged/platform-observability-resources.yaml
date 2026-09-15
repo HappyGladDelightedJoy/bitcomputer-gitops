@@ -1,0 +1,36 @@
+# 관측 스택의 raw 매니페스트 - namespace observability, Datadog API 키와 DB 읽기 계정
+# ExternalSecret, RDS CA. Collector 셋(wave 2·3)이 이 자원을 참조하므로 먼저 적용한다.
+#
+# wave 를 bitcomputer(0) 보다 뒤에 둔다. root 가 자식 Application 헬스를 기다리는 설정이면
+# 앞 wave 가 끝나야 넘어가는데, 관측 쪽 실패가 앱 배포를 막으면 안 된다. 기다리지 않는
+# 설정이면 wave 는 만드는 순서일 뿐이다 - gateway 파드는 시크릿이 생길 때까지 기다렸다 뜬다.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: observability-resources
+  namespace: argocd
+  # 끌 때(argocd/staged/ 로 되돌릴 때) 이 Application 이 만든 자원까지 지운다. 없으면 root 가
+  # Application 만 prune 하고 Collector 는 아무도 관리하지 않은 채 계속 돈다. 다른
+  # platform-* 은 끌 일이 없어 이 finalizer 가 없다.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+
+  source:
+    repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/987622176301/ap-northeast-2/37ddd316-bec8-4ec5-902c-a403ff64260f/HappyGladDelightedJoy/bitcomputer-gitops.git
+    targetRevision: main
+    path: platform/observability
+
+  destination:
+    name: in-cluster
+    namespace: observability
+
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+    syncOptions:
+      - CreateNamespace=true

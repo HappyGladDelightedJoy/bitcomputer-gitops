@@ -1,0 +1,192 @@
+# otel-gateway. 클러스터 안 신호가 Datadog 으로 나가는 유일한 출구다 - node·cluster
+# Collector 는 OTLP 로 여기까지만 보내고, 여기서 datadog exporter 가 PrivateLink
+# 엔드포인트(infra 15-vpc-endpoints)로 내보낸다. API 키를 쥔 파드도 이것뿐이다.
+#
+# argocd/staged/platform-otel-gateway.yaml 이 upstream opentelemetry-collector 차트
+# 위에 이 파일을 겹쳐 읽는다. 차트 버전은 그 Application 의 targetRevision, 이미지
+# 태그는 아래 image.tag - 둘은 번호가 다르고 scripts/check-mirror-versions.sh 가
+# scripts/mirror-images.sh 와 대조한다.
+
+mode: deployment
+# Service 이름이 곧 node·cluster 가 보내는 주소(otel-gateway.observability.svc)다.
+# 비우면 "<릴리스>-opentelemetry-collector" 가 된다.
+fullnameOverride: otel-gateway
+
+# check-mirror-versions.sh 가 이 파일의 첫 "tag:" 줄을 읽는다. image 블록을 맨 위에 둔다.
+image:
+  repository: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/otel-collector-contrib
+  tag: "0.160.0"
+command:
+  name: otelcol-contrib
+
+replicaCount: 2
+rollout:
+  strategy: RollingUpdate
+  rollingUpdate:
+    # system 노드가 2대뿐이라 여분 파드가 들어갈 자리가 없을 수 있다. 하나씩 내린다.
+    maxSurge: 0
+    maxUnavailable: 1
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+nodeSelector:
+  workload: system
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: DoNotSchedule
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: opentelemetry-collector
+        app.kubernetes.io/instance: otel-gateway
+    matchLabelKeys:
+      - pod-template-hash
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+serviceAccount:
+  # k8s API 를 부르지 않는다.
+  automountServiceAccountToken: false
+
+# ExternalSecret datadog-api-key(platform/observability/externalsecret-datadog.yaml)가 만든다.
+extraEnvs:
+  - name: DD_API_KEY
+    valueFrom:
+      secretKeyRef:
+        name: datadog-api-key
+        key: DD_API_KEY
+
+# 차트 기본 포트 중 OTLP gRPC 와 자체 지표만 연다. jaeger·zipkin·OTLP HTTP 는 받지 않는다.
+ports:
+  otlp:
+    enabled: true
+  otlp-http:
+    enabled: false
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+  metrics:
+    enabled: true
+
+# config 가 아니라 alternateConfig 에 둔다. config 는 차트 기본값(jaeger·zipkin 수신기,
+# debug 수출기, 기본 파이프라인)과 병합돼 하나씩 null 로 지워야 하고, 차트가 기본값을
+# 늘리면 조용히 따라 들어온다. alternateConfig 는 병합하지 않는다 - 여기 적힌 것이 전부다.
+alternateConfig:
+  extensions:
+    # 차트 probe 가 13133 을 본다. 지우면 파드가 Ready 가 안 된다.
+    health_check:
+      endpoint: ${env:MY_POD_IP}:13133
+
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: ${env:MY_POD_IP}:4317
+          # node·cluster 는 gRPC 연결 하나를 오래 붙잡아 Service 뒤 한 파드로만 보낸다.
+          # 연결 수명을 끊어 두 레플리카로 다시 흩어지게 한다.
+          keepalive:
+            server_parameters:
+              max_connection_age: 60s
+              max_connection_age_grace: 10s
+
+  processors:
+    memory_limiter:
+      check_interval: 1s
+      limit_percentage: 80
+      spike_limit_percentage: 25
+    batch:
+      timeout: 5s
+      send_batch_size: 1000
+      send_batch_max_size: 2000
+    # 앱 자동 계측이 싣는 원시 경로·쿼리(환자 id·이름)와 예외 메시지·스택을 Datadog 으로
+    # 나가기 전에 지운다. http.route(템플릿)와 exception.type 은 남는다.
+    transform/redact:
+      error_mode: ignore
+      trace_statements:
+        - context: span
+          statements:
+            - delete_key(attributes, "url.query")
+            - delete_key(attributes, "url.full")
+            - delete_key(attributes, "url.path")
+            - delete_key(attributes, "http.url")
+            - delete_key(attributes, "http.target")
+            - set(status.message, "")
+        - context: spanevent
+          statements:
+            - delete_key(attributes, "exception.message") where name == "exception"
+            - delete_key(attributes, "exception.stacktrace") where name == "exception"
+
+  connectors:
+    # APM 통계(trace 지표). 샘플링을 넣게 되면 이 커넥터 뒤(traces/datadog)에 넣어야
+    # 통계가 전체 트레이스 기준으로 남는다.
+    datadog/connector:
+      traces:
+        compute_stats_by_span_kind: true
+        peer_tags_aggregation: true
+
+  exporters:
+    datadog:
+      api:
+        site: ap1.datadoghq.com
+        key: ${env:DD_API_KEY}
+      # site 로 유도되는 기본값과 같지만 명시한다. infra 15-vpc-endpoints 의 private DNS
+      # 이름과 같아야 PrivateLink 로 나간다 - 여기를 바꾸면 인터넷 경로가 없어 끊긴다.
+      metrics:
+        endpoint: https://api.ap1.datadoghq.com
+      traces:
+        endpoint: https://trace.agent.ap1.datadoghq.com
+      logs:
+        endpoint: https://http-intake.logs.ap1.datadoghq.com
+      timeout: 15s
+      sending_queue:
+        enabled: true
+        num_consumers: 4
+        queue_size: 1000
+      retry_on_failure:
+        enabled: true
+        initial_interval: 5s
+        max_interval: 30s
+        max_elapsed_time: 300s
+
+  service:
+    telemetry:
+      logs:
+        encoding: json
+      metrics:
+        readers:
+          - pull:
+              exporter:
+                prometheus:
+                  host: ${env:MY_POD_IP}
+                  port: 8888
+    extensions:
+      - health_check
+    pipelines:
+      traces:
+        receivers: [otlp]
+        # 커넥터 앞에서 지운다. 그래야 APM 통계와 traces/datadog 로 넘어가는 스팬이 둘 다 편집된 값을 본다.
+        processors: [memory_limiter, transform/redact]
+        exporters: [datadog/connector]
+      traces/datadog:
+        receivers: [datadog/connector]
+        processors: [memory_limiter, batch]
+        exporters: [datadog]
+      metrics:
+        receivers: [otlp, datadog/connector]
+        processors: [memory_limiter, batch]
+        exporters: [datadog]
+      logs:
+        receivers: [otlp]
+        processors: [memory_limiter, batch]
+        exporters: [datadog]

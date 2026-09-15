@@ -1,0 +1,247 @@
+# otel-node. 노드마다 하나씩 뜬다(DaemonSet). 세 가지를 모아 otel-gateway 로 보낸다.
+#
+#   OTLP        앱 파드가 status.hostIP:4317 로 보내는 트레이스·지표 (hostPort)
+#   kubelet     노드·파드·컨테이너 CPU·메모리 (kubelet_stats)
+#   파드 로그    /var/log/pods 의 stdout (file_log, 오프셋은 노드 디스크에 남긴다)
+#
+# argocd/staged/platform-otel-node.yaml 이 이 파일을 읽는다.
+
+mode: daemonset
+# DaemonSet 이름은 "<이것>-agent" 가 된다. 아래 file_log exclude 경로가 그 이름에 기댄다.
+fullnameOverride: otel-node
+
+# check-mirror-versions.sh 가 이 파일의 첫 "tag:" 줄을 읽는다. image 블록을 맨 위에 둔다.
+image:
+  repository: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/otel-collector-contrib
+  tag: "0.160.0"
+command:
+  name: otelcol-contrib
+
+# system(eksctl)·general·ai(Karpenter) 노드 전부에 뜬다. ai NodePool 은 taint 가 있다.
+tolerations:
+  - key: workload
+    operator: Equal
+    value: ai
+    effect: NoSchedule
+
+# general 은 t3.small(2GiB)까지 내려간다. Karpenter 가 노드 크기를 고를 때 이 requests 를
+# DaemonSet 몫으로 뺀다 - 올리면 노드가 한 단계 커질 수 있다.
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 320Mi
+
+# /var/log/pods 의 파일은 root 소유(0640)이고 오프셋 디렉터리도 호스트 경로다.
+securityContext:
+  runAsUser: 0
+  runAsGroup: 0
+
+extraVolumes:
+  - name: varlogpods
+    hostPath:
+      path: /var/log/pods
+  - name: varlibotelcol
+    hostPath:
+      path: /var/lib/otelcol
+      type: DirectoryOrCreate
+extraVolumeMounts:
+  - name: varlogpods
+    mountPath: /var/log/pods
+    readOnly: true
+  - name: varlibotelcol
+    mountPath: /var/lib/otelcol
+
+clusterRole:
+  create: true
+  rules:
+    # k8s_attributes - 파드·네임스페이스·ReplicaSet(Deployment 이름을 거슬러 찾는다)
+    - apiGroups: [""]
+      resources: ["pods", "namespaces"]
+      verbs: ["get", "list", "watch"]
+    - apiGroups: ["apps"]
+      resources: ["replicasets"]
+      verbs: ["get", "list", "watch"]
+    # kubelet_stats - /stats/summary
+    - apiGroups: [""]
+      resources: ["nodes/stats"]
+      verbs: ["get"]
+
+# OTLP gRPC 만 hostPort 로 연다. 앱은 HOST_IP:4317 로 보낸다(charts/bitcomputer).
+ports:
+  otlp:
+    enabled: true
+    hostPort: 4317
+  otlp-http:
+    enabled: false
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+  metrics:
+    enabled: true
+
+# gateway-values.yaml 과 같은 이유로 alternateConfig 다.
+alternateConfig:
+  extensions:
+    health_check:
+      endpoint: ${env:MY_POD_IP}:13133
+    # file_log 가 읽은 위치. 파드가 다시 떠도 처음부터 다시 읽거나 건너뛰지 않는다.
+    file_storage:
+      directory: /var/lib/otelcol
+
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: ${env:MY_POD_IP}:4317
+    kubelet_stats:
+      collection_interval: 30s
+      auth_type: serviceAccount
+      endpoint: https://${env:OTEL_K8S_NODE_IP}:10250
+      # EKS kubelet 서빙 인증서는 노드 IP SAN 이 없는 자체 서명이라 검증하면 x509 오류다.
+      insecure_skip_verify: true
+      metric_groups: [node, pod, container]
+    file_log:
+      include:
+        - /var/log/pods/*/*/*.log
+      exclude:
+        # 자기 로그를 다시 읽으면 되먹임이 된다.
+        - /var/log/pods/observability_otel-node-agent-*_*/opentelemetry-collector/*.log
+      start_at: end
+      include_file_path: true
+      include_file_name: false
+      storage: file_storage
+      retry_on_failure:
+        enabled: true
+      operators:
+        # CRI 형식을 풀고 경로에서 k8s.namespace.name·k8s.pod.name·k8s.pod.uid·
+        # k8s.container.name 을 resource 속성으로 뽑는다.
+        - type: container
+          id: container-parser
+          max_log_size: 102400
+        # 앱 JSON 로그(emr 레포)만 푼다. trace_id·span_id·level 키 이름이 계약이다.
+        - type: json_parser
+          id: app-json
+          if: 'body matches "^\\s*\\{"'
+          parse_from: body
+          parse_to: attributes
+          on_error: send_quiet
+        - type: trace_parser
+          id: app-trace
+          if: 'attributes.trace_id != nil'
+          trace_id:
+            parse_from: attributes.trace_id
+          span_id:
+            parse_from: attributes.span_id
+          on_error: send_quiet
+        - type: severity_parser
+          id: app-severity
+          if: 'attributes.level != nil'
+          parse_from: attributes.level
+          on_error: send_quiet
+
+  processors:
+    memory_limiter:
+      check_interval: 1s
+      limit_percentage: 80
+      spike_limit_percentage: 25
+    k8s_attributes:
+      auth_type: serviceAccount
+      passthrough: false
+      filter:
+        node_from_env_var: OTEL_K8S_NODE_NAME
+      pod_association:
+        - sources:
+            - from: resource_attribute
+              name: k8s.pod.ip
+        - sources:
+            - from: resource_attribute
+              name: k8s.pod.uid
+        - sources:
+            - from: connection
+      extract:
+        metadata:
+          - k8s.namespace.name
+          - k8s.pod.name
+          - k8s.pod.uid
+          - k8s.node.name
+          - k8s.deployment.name
+          - k8s.replicaset.name
+          - k8s.daemonset.name
+          - k8s.statefulset.name
+          - k8s.job.name
+          - k8s.cronjob.name
+          - k8s.container.name
+          - container.image.name
+          - container.image.tag
+          - service.name
+          - service.version
+    # host.id(EC2 인스턴스 ID)·cloud.provider 를 붙여 Datadog AWS 연동이 보는 호스트와 같은
+    # 호스트로 묶는다. system 탐지기는 넣지 않는다 - 컨테이너 안 hostname 은 파드 이름이라
+    # 파드마다 가짜 호스트가 생긴다. EC2 태그 조회(ec2:DescribeTags)도 쓰지 않는다.
+    resource_detection:
+      detectors: [env, ec2]
+      timeout: 2s
+      override: false
+    resource/cluster:
+      attributes:
+        - key: k8s.cluster.name
+          value: emr-platform-prod
+          action: upsert
+        - key: deployment.environment.name
+          value: prod
+          action: insert
+    batch:
+      timeout: 5s
+      send_batch_size: 1000
+      send_batch_max_size: 2000
+
+  exporters:
+    otlp_grpc/gateway:
+      endpoint: otel-gateway.observability.svc.cluster.local:4317
+      # 클러스터 안 평문 구간이다. 밖으로 나가는 TLS 는 gateway 가 한다.
+      tls:
+        insecure: true
+      sending_queue:
+        enabled: true
+        num_consumers: 2
+        queue_size: 500
+      retry_on_failure:
+        enabled: true
+        initial_interval: 5s
+        max_interval: 30s
+        max_elapsed_time: 300s
+
+  service:
+    telemetry:
+      logs:
+        encoding: json
+      metrics:
+        readers:
+          - pull:
+              exporter:
+                prometheus:
+                  host: ${env:MY_POD_IP}
+                  port: 8888
+    extensions:
+      - health_check
+      - file_storage
+    pipelines:
+      traces:
+        receivers: [otlp]
+        processors: [memory_limiter, k8s_attributes, resource_detection, resource/cluster, batch]
+        exporters: [otlp_grpc/gateway]
+      metrics:
+        receivers: [otlp, kubelet_stats]
+        processors: [memory_limiter, k8s_attributes, resource_detection, resource/cluster, batch]
+        exporters: [otlp_grpc/gateway]
+      logs:
+        receivers: [otlp, file_log]
+        processors: [memory_limiter, k8s_attributes, resource_detection, resource/cluster, batch]
+        exporters: [otlp_grpc/gateway]

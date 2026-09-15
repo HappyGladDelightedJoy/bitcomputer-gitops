@@ -1,0 +1,42 @@
+# otel-gateway. 클러스터 신호를 Datadog AP1 으로 내보내는 Deployment 2개. 차트는 upstream
+# opentelemetry-collector 0.173.1(appVersion 0.160.0, ghcr.io/open-telemetry/opentelemetry-helm-charts
+# 로 확인), 이미지는 contrib 0.160.0 - 차트 버전과 이미지 태그는 번호가 다르다.
+#
+# 차트 values 는 envs/prod/observability/gateway-values.yaml 이다. bitcomputer 와 같은
+# multi-source 다(차트는 ECR 미러, values 는 이 레포).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: otel-gateway
+  namespace: argocd
+  # 끌 때(argocd/staged/ 로 되돌릴 때) 이 Application 이 만든 자원까지 지운다. 없으면 root 가
+  # Application 만 prune 하고 Collector 는 아무도 관리하지 않은 채 계속 돈다. 다른
+  # platform-* 은 끌 일이 없어 이 finalizer 가 없다.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: default
+
+  sources:
+    - repoURL: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror
+      chart: opentelemetry-collector
+      targetRevision: 0.173.1
+      helm:
+        valueFiles:
+          - $values/envs/prod/observability/gateway-values.yaml
+    - repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/987622176301/ap-northeast-2/37ddd316-bec8-4ec5-902c-a403ff64260f/HappyGladDelightedJoy/bitcomputer-gitops.git
+      targetRevision: main
+      ref: values
+
+  destination:
+    name: in-cluster
+    namespace: observability
+
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+    syncOptions:
+      - CreateNamespace=true

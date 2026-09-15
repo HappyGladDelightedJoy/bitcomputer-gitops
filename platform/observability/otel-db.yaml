@@ -1,0 +1,10 @@
+# 클러스터 Collector sql_query 수신기의 접속 대상. 비밀이 아닌 값만 둔다.
+# 포트(3306)와 스키마(emr_observability)는 envs/prod/observability/cluster-values.yaml 에 있다.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-db
+  namespace: observability
+data:
+  # 테라폼 output rds_address. 재구축 때 infra scripts/gitops_values.py 가 맞춘다.
+  OTEL_DB_HOST: "emr-platform-prod-rds.cdmawa6egx1q.ap-northeast-2.rds.amazonaws.com"

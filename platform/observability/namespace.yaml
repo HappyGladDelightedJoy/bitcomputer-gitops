@@ -1,0 +1,9 @@
+# Collector 셋과 그 시크릿이 사는 곳. Application 들이 CreateNamespace=true 로도 만들지만,
+# 여기 두어야 observability-resources 를 끌 때(argocd/staged 로 되돌릴 때) 함께 지워지지
+# 않는다 - 지워지면 안에 있는 Collector 까지 namespace 삭제로 한꺼번에 사라진다.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability
+  annotations:
+    argocd.argoproj.io/sync-options: Delete=false
