@@ -19,7 +19,7 @@ set -euo pipefail
 ECR_HOST="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
 
 # ---- 버전 (여기 한 곳만 고친다) ----------------------------------------
-# argocd/platform-*.yaml 의 targetRevision·image tag 와 같아야 한다.
+# argocd/platform-*.yaml 의 targetRevision·image tag(OTel Collector 는 envs/prod/observability/*-values.yaml 의 image.tag)와 같아야 한다.
 # scripts/check-mirror-versions.sh 가 CI 에서 대조한다. 갱신 정책은 README
 # "미러 이미지 갱신".
 KARPENTER_VERSION="1.14.1"          # 이미지 · 차트 같은 번호
@@ -28,6 +28,11 @@ EXTERNAL_SECRETS_CHART="2.10.0"
 LBC_IMAGE="v3.5.0"
 LBC_CHART="3.5.0"
 ARANGODB_VERSION="3.12"
+# OTel Collector 는 차트와 이미지 번호가 다르다 — 차트 0.173.1 의 appVersion 이
+# 0.160.0 이고, 이미지는 contrib 배포판 0.160.0 이다(datadog exporter·connector 와
+# sql_query 수신기가 contrib 에만 있다). 셋(node·cluster·gateway)이 같은 이미지를 쓴다.
+OTEL_COLLECTOR_IMAGE="0.160.0"
+OTEL_COLLECTOR_CHART="0.173.1"
 
 log() { echo "[mirror-images] $*" >&2; }
 
@@ -123,6 +128,11 @@ main() {
   mirror_image "docker.io/library/arangodb:${ARANGODB_VERSION}" \
     "emr/mirror/arangodb" "${ARANGODB_VERSION}"
 
+  # 업스트림은 멀티아키 인덱스지만 docker pull 은 러너 아키텍처(amd64) 하나만 받는다.
+  # 노드가 전부 amd64 라 충분하다. digest 가 업스트림과 달라지므로 values 에 digest 를 적지 않는다.
+  mirror_image "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:${OTEL_COLLECTOR_IMAGE}" \
+    "emr/mirror/otel-collector-contrib" "${OTEL_COLLECTOR_IMAGE}"
+
   # ---- 차트 --------------------------------------------------------------
   # karpenter 는 OCI 로만 배포된다. 차트 버전이 앱 버전과 같다(1.14.1).
   mirror_chart_oci "oci://public.ecr.aws/karpenter/karpenter" "${KARPENTER_VERSION}" \
@@ -138,6 +148,12 @@ main() {
 
   mirror_chart_oci "oci://ghcr.io/external-secrets/charts/external-secrets" \
     "${EXTERNAL_SECRETS_CHART}" "emr/mirror/external-secrets"
+
+  # opentelemetry-collector 차트는 GitHub Pages HTTP 레포가 공식 배포처다. index.yaml 에서
+  # 0.173.1 의 appVersion 이 0.160.0 인 것과 tgz sha256 이 ghcr OCI 사본과 같은 것을 확인했다.
+  mirror_chart_repo "opentelemetry-collector" \
+    "https://open-telemetry.github.io/opentelemetry-helm-charts" "${OTEL_COLLECTOR_CHART}" \
+    "emr/mirror/opentelemetry-collector"
 
   log "완료"
 }
