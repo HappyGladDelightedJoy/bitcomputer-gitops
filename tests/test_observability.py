@@ -152,7 +152,11 @@ class GatewayContract(_Rendered):
         ports = {p["name"]: p["port"] for p in service["spec"]["ports"]}
         self.assertEqual(ports, {"otlp": 4317, "metrics": 8888})
         for component in ("node", "cluster"):
-            self.assertEqual(self.config[component]["exporters"]["otlp_grpc/gateway"]["endpoint"], GATEWAY_ENDPOINT)
+            exporters = {name: e for name, e in self.config[component]["exporters"].items()
+                         if name.split("/")[0] == "otlp_grpc"}
+            self.assertIn("otlp_grpc/gateway", exporters, component)
+            for name, exporter in exporters.items():
+                self.assertEqual(exporter["endpoint"], GATEWAY_ENDPOINT, f"{component}/{name}")
 
     def test_two_replicas_on_system_nodes_with_budget(self):
         deployment = resource(self.docs["gateway"], "Deployment", "otel-gateway")
@@ -233,6 +237,23 @@ class NodeContract(_Rendered):
         # 앱이 HOST_IP:4317 로 보내므로 노드마다 떠 있어야 한다. 꽉 찬 노드에서도 자리를 얻는다.
         daemonset = resource(self.docs["node"], "DaemonSet", "otel-node-agent")
         self.assertEqual(daemonset["spec"]["template"]["spec"].get("priorityClassName"), "system-node-critical")
+
+    def test_logs_queue_outlasts_retry_window(self):
+        # batch/logs 가 64 건씩 자르면 요청 수로 센 큐는 금방 찬다. 큐가 차서 버린 줄은 file_log 로
+        # 되돌아가지 않으므로, gateway 가 retry 창만큼 멈춰도 초당 200 줄을 담아야 한다.
+        config = self.config["node"]
+        pipeline = config["service"]["pipelines"]["logs"]
+        self.assertEqual(len(pipeline["exporters"]), 1, pipeline["exporters"])
+        exporter = config["exporters"][pipeline["exporters"][0]]
+        queue = exporter["sending_queue"]
+        self.assertTrue(queue["enabled"])
+        batch = next(p for p in pipeline["processors"] if p.split("/")[0] == "batch")
+        sizer = queue.get("sizer", "requests")
+        self.assertIn(sizer, ("requests", "items"))
+        per_request = 1 if sizer == "items" else config["processors"][batch]["send_batch_max_size"]
+        capacity = queue["queue_size"] * per_request
+        retry_seconds = int(exporter["retry_on_failure"]["max_elapsed_time"].rstrip("s"))
+        self.assertGreaterEqual(capacity, 200 * retry_seconds, f"sizer={sizer} queue_size={queue['queue_size']}")
 
     def test_file_log_excludes_its_own_pods(self):
         exclude = self.config["node"]["receivers"]["file_log"]["exclude"]

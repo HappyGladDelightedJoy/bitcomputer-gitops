@@ -229,6 +229,26 @@ alternateConfig:
         initial_interval: 5s
         max_interval: 30s
         max_elapsed_time: 300s
+    # logs 는 따로 둔다. batch/logs 가 64 건씩 자르므로 요청 500 개로 세는 위 큐는 3만여 건에서
+    # 차고(초당 200 줄이면 약 160 초), gateway 가 retry 창(300s)보다 짧게 멈춰도 그 뒤 줄이 버려진다.
+    # 큐가 차서 버린 줄은 batch 가 비동기라 file_log 로 되돌아가지 않는다. 그래서 건수로 세어
+    # 초당 약 330 줄을 300 초 동안 담는다. 보통 줄(1KiB 안팎)로 100MiB 쯤이라 memory_limiter
+    # 기준(320Mi 의 80% 에서 25% 를 뺀 약 176MiB) 안이다. 줄이 커서 그 기준을 먼저 넘으면
+    # memory_limiter 가 받기를 막고, 그 거절은 file_log 가 retry_on_failure 로 다시 시도한다.
+    otlp_grpc/gateway-logs:
+      endpoint: otel-gateway.observability.svc.cluster.local:4317
+      tls:
+        insecure: true
+      sending_queue:
+        enabled: true
+        num_consumers: 2
+        sizer: items
+        queue_size: 100000
+      retry_on_failure:
+        enabled: true
+        initial_interval: 5s
+        max_interval: 30s
+        max_elapsed_time: 300s
 
   service:
     telemetry:
@@ -256,4 +276,4 @@ alternateConfig:
       logs:
         receivers: [otlp, file_log]
         processors: [memory_limiter, k8s_attributes, resource_detection, resource/cluster, batch/logs]
-        exporters: [otlp_grpc/gateway]
+        exporters: [otlp_grpc/gateway-logs]
