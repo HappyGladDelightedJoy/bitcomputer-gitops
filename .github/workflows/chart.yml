@@ -18,6 +18,7 @@ on:
       - "scripts/**"
       - "tests/**"
       - ".github/workflows/chart.yml"
+      - ".github/workflows/mirror.yml"
   push:
     branches: [main]
     tags: ["chart-v*"]
@@ -30,6 +31,7 @@ on:
       - "scripts/**"
       - "tests/**"
       - ".github/workflows/chart.yml"
+      - ".github/workflows/mirror.yml"
 
 permissions:
   contents: read
@@ -64,7 +66,12 @@ jobs:
       # seed-xray Job 이 xraygraph Deployment 와 같은 initContainers·volumes 를
       # 쓰는지, 그 값과 seed 결과를 바꾸는 ConfigMap 키가 Job 이름 해시에 반영
       # 되는지를 helm template 렌더 결과로 검사한다(tests/test_chart.py).
+      # 관측 Collector 셋(tests/test_observability.py)도 여기서 upstream 차트(ghcr.io)로 렌더해 계약을 보고, OTELCOL_VALIDATE=1 이라 contrib 이미지의 validate 까지 돌린다.
+      # observability 스위치가 앱 env 에 OTel 변수를 넣고, 끄면 렌더가 그대로인지도 같은 테스트가 본다.
+      # 미러 목록 계약(tests/test_mirror.py)도 같이 돈다.
       - name: 차트 연결 회귀 검사
+        env:
+          OTELCOL_VALIDATE: "1"
         run: |
           python3 -m pip install PyYAML==6.0.2
           python3 -m unittest discover -s tests -v
@@ -94,6 +101,11 @@ jobs:
       - name: helm template (values-gcp-dr)
         run: helm template bitcomputer charts/bitcomputer -f charts/bitcomputer/values-gcp-dr.yaml > /tmp/dr.yaml
 
+      # observability 를 켠 prod 렌더. 기본값이 false 라 위 렌더에는 OTel env 가
+      # 없다 - fieldRef 같은 필드를 kubeconform 이 한 번은 보게 한다.
+      - name: helm template (envs/prod + observability)
+        run: helm template bitcomputer charts/bitcomputer -f envs/prod/values.yaml --set observability.enabled=true > /tmp/prod-otel.yaml
+
       # -ignore-missing-schemas 만으로는 Gateway API·external-secrets·ALB CRD
       # 종류에서 스키마가 없다는 경고가 계속 찍힌다. 어차피 CRD 는 클러스터에
       # 실제로 설치된 버전의 OpenAPI 로만 검증할 수 있어(vendored 스키마가
@@ -104,7 +116,7 @@ jobs:
           kubeconform -strict -ignore-missing-schemas \
             -kubernetes-version "${KUBERNETES_VERSION}" \
             -skip GatewayClass,Gateway,HTTPRoute,LoadBalancerConfiguration,TargetGroupConfiguration,ExternalSecret \
-            -summary /tmp/default.yaml /tmp/prod.yaml
+            -summary /tmp/default.yaml /tmp/prod.yaml /tmp/prod-otel.yaml
 
       - name: kubeconform (gcp-dr)
         run: |

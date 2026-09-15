@@ -41,6 +41,7 @@ charts/bitcomputer/          BitComputer 앱 전체를 담은 Helm 차트
   templates/
     _helpers.tpl               이름·라벨 헬퍼
     _app.tpl                   앱 하나를 렌더하는 define
+    _observability.tpl         앱 컨테이너 env(OTel 주입·JAVA_TOOL_OPTIONS 병합)
     apps.yaml                  .Values.apps 순회
     configmap.yaml
     externalsecret.yaml
@@ -51,9 +52,11 @@ charts/bitcomputer/          BitComputer 앱 전체를 담은 Helm 차트
     seed-jobs.yaml
     serviceaccounts.yaml
 envs/prod/values.yaml         테라폼 output 값 + 이미지 태그. ArgoCD multi-source 가 읽는다
+envs/prod/observability/      OTel Collector 셋의 차트 values (node · cluster · gateway)
 platform/                     클러스터 플랫폼 컴포넌트 중 raw 매니페스트(Gateway API CRD·
                                ClusterSecretStore·Karpenter NodePool·ECR 자격증명 CronJob)
 argocd/                       app-of-apps + 각 Application 정의
+argocd/staged/                아직 켜지 않은 Application(root 가 읽지 않는다)
 bootstrap/                    손으로 한 번 적용하는 셋: cluster secret · AppProject · root-app
 scripts/                      mirror-images.sh · check-mirror-versions.sh · check-chart-release.sh
 .github/workflows/chart.yml   lint · template · kubeconform · 릴리스 일관성, main 병합 시 태그 생성과 차트 발행
@@ -78,6 +81,7 @@ README.md                     이 파일
    → kubectl apply bootstrap/{cluster-in-cluster,appproject-default,root-app}.yaml
 8  차트 버전을 올린 PR 이 병합되면 CI 가 chart-v* 태그를 만들고 ECR 에 발행한다
 9  ALB 생김 → infra apply enable_cloudfront=true alb_arn=…
+10 관측  infra 00-bootstrap apply → mirror 워크플로 → enable_datadog_privatelink·enable_observability_pipeline → 시크릿 값 → emr create-reader.sql → git mv argocd/staged/*(resources·gateway, 다음 PR node·cluster) → envs/prod observability.enabled
 ```
 
 **6번이 이 레포와 infra 레포의 접점이다.** `envs/prod/values.yaml` 의 각 키
@@ -170,6 +174,69 @@ frontend      설정 없음                        →  AI 버튼은 그대로 �
 
 ---
 
+## OTel 환경변수 (observability 스위치)
+
+**전역 `observability.enabled` 와 `apps.<name>.observability.enabled` 가 둘 다
+true 일 때만 앱 컨테이너에 OTel 환경변수를 넣는다.** 하나라도 false 면
+`apps.<name>.env` 를 그대로 쓰므로, 끄면 렌더가 이 기능이 없을 때와 바이트
+단위로 같다. 전역 기본값은 false 다(`charts/bitcomputer/templates/_observability.tpl`).
+
+| Deployment | 앱 레포 경로 | runtime | OTEL_SERVICE_NAME |
+|---|---|---|---|
+| spring-boot | `apps/api` | java | spring-boot |
+| llm-gateway | `services/llm-gateway` | python | llm-gateway |
+| prescription-api | `services/prescription` | python | prescription-api |
+| certificate-api | `services/prescription` | python | certificate-api |
+| validation-agent | `services/validation-agent` | python | validation-agent |
+| xraygraph | `services/xray-rag` | python | xraygraph |
+| frontend · flask-radiology · arangodb · seed Job · squid-loader initContainer | — | 계측 안 함 | — |
+
+env 는 이 순서로 들어간다.
+
+```
+1  HOST_IP                                    fieldRef status.hostIP
+2  POD_IP                                     fieldRef status.podIP
+3  OTEL_SERVICE_NAME                          apps.<name>.observability.serviceName, 없으면 Deployment 이름
+4  OTEL_EXPORTER_OTLP_ENDPOINT                http://$(HOST_IP):4317 (observability.otlpPort)
+5  OTEL_EXPORTER_OTLP_PROTOCOL                grpc
+6  OTEL_RESOURCE_ATTRIBUTES                   deployment.environment=prod,service.version=<이미지 태그>,k8s.pod.ip=$(POD_IP)
+7  OTEL_LOGS_EXPORTER                         none
+8  java    JAVA_TOOL_OPTIONS                  -javaagent:/opt/otel/opentelemetry-javaagent.jar <기존 값>
+   java    LOGGING_STRUCTURED_FORMAT_CONSOLE  logstash
+   java    SPRING_JPA_SHOW_SQL                "false"
+   python  OTEL_PYTHON_LOG_CORRELATION        "true"
+9  apps.<name>.env                            원래 순서대로
+```
+
+**HOST_IP·POD_IP 가 맨 앞인 이유.** 쿠버네티스는 `$(VAR)` 를 목록에서 앞에
+정의된 변수로만 펼친다 - 뒤에 두면 엔드포인트가 글자 그대로 남아 SDK 가 조용히
+내보내기를 포기한다.
+
+**JAVA_TOOL_OPTIONS 는 합친다.** env 가 envFrom(ConfigMap)보다 우선이라 그냥
+넣으면 기존 옵션이 사라진다. `apps.<name>.env` 에 값이 있으면 그것을, 없으면
+`config.JAVA_TOOL_OPTIONS` 를 `-javaagent` 뒤에 붙인다. `valueFrom` 으로 준
+JAVA_TOOL_OPTIONS 는 합칠 수 없어 렌더를 실패시킨다. 위 목록의 다른 이름을
+`apps.<name>.env` 에 또 적어도 렌더가 실패한다.
+
+**java 에서는 JSON 로그가 같이 켜진다.** 스위치를 켜면 JSON 로그도 켜진다는 뜻을
+python 과 맞추려고 Spring Boot 구조화 로그(`LOGGING_STRUCTURED_FORMAT_CONSOLE=logstash`)를
+켜고, 여러 줄로 찍혀 JSON 줄을 깨는 show-sql 을 끈다(`SPRING_JPA_SHOW_SQL=false`).
+
+켜는 순서:
+
+```
+1  -javaagent jar 와 Python SDK 가 든 emr 이미지 태그가 envs/prod/values.yaml 에 반영됐다
+2  platform-otel-node 가 Healthy 다 (노드마다 hostPort 4317)
+3  envs/prod/values.yaml 에 observability: {enabled: true} → 차트 재발행 없이 롤링
+```
+
+**jar 없는 이미지에서 켜면 JVM 이 못 떠 롤링이 멈춘다.** 멈추면
+`observability.enabled` 를 되돌린다. Python 은 차트 `command` 가 Dockerfile CMD 를
+덮으므로(prescription-api·certificate-api·xraygraph) `opentelemetry-instrument` 래퍼에
+기대지 않고 앱 안에서 초기화한다.
+
+---
+
 ## 라우팅
 
 Ingress 가 아니라 **Gateway API** 를 쓴다(`gateway.enabled: false` 인 DR 은
@@ -247,6 +314,7 @@ sync-wave 5 라 앱·ArangoDB 가 Healthy 가 된 뒤 돈다.
 - [ ] Spring Service 이름이 `spring-boot` 이다(프론트 rewrite 목적지가 이 이름이다)
 - [ ] 프론트 Deployment 에 `NEXT_PUBLIC_*` 환경변수가 없다
 - [ ] `envs/prod/values.yaml` 의 `REPLACE-` 자리표시자가 전부 채워졌다
+- [ ] `observability.enabled` 를 켜기 전에 spring-boot 이미지에 `/opt/otel/opentelemetry-javaagent.jar` 가 있다
 
 ---
 
@@ -257,12 +325,13 @@ sync-wave 5 라 앱·ArangoDB 가 Healthy 가 된 뒤 돈다.
 
 ```
 책임      이 레포(gitops). 미러 목록과 Application 의 버전을 둘 다 쥔 쪽
-주기      월 1회 점검 + 컴포넌트(Karpenter · LB 컨트롤러 · ESO · ArangoDB)
+주기      월 1회 점검 + 컴포넌트(Karpenter · LB 컨트롤러 · ESO · ArangoDB · OTel Collector)
           보안 공지가 나오면 즉시
 감지      ECR registry enhanced scanning(Inspector 지속 스캔) - infra 00-bootstrap/60-ecr-scanning.tf.
           push 시점만 보는 scan-on-push 로는 이미 올라간 미러의 새 CVE 를 못 잡는다
 버전      scripts/mirror-images.sh 상단 변수 한 곳. argocd/platform-*.yaml 의
-          targetRevision·tag 와 같아야 하고 scripts/check-mirror-versions.sh 가 CI 에서 대조한다
+          targetRevision·tag(OTel Collector 이미지는 envs/prod/observability/*-values.yaml 의 image.tag)와
+          같아야 하고 scripts/check-mirror-versions.sh 가 CI 에서 대조한다
 ```
 
 갱신 절차:
@@ -270,7 +339,17 @@ sync-wave 5 라 앱·ArangoDB 가 Healthy 가 된 뒤 돈다.
 ```
 1  mirror-images.sh 상단 변수를 새 버전으로
 2  인터넷 있는 곳에서 mirror-images.sh 실행 (IMMUTABLE 이라 새 태그만 올라간다)
-3  argocd/platform-<이름>.yaml 의 targetRevision · image.tag 를 같은 값으로
+3  argocd/platform-<이름>.yaml 의 targetRevision · image.tag 를 같은 값으로 (OTel 은 envs/prod/observability/<역할>-values.yaml 의 image.tag)
 4  PR → CI 의 "미러 버전 대조" 통과 → 병합 → ArgoCD 가 새 버전으로 sync
 5  옛 태그는 ECR 에 남긴다 - 롤백은 3 을 되돌리는 커밋 하나
 ```
+
+**OTel Collector 는 차트 버전과 이미지 태그가 따로 간다(2026-09-15).** 차트
+`opentelemetry-collector` 0.173.1 의 appVersion 이 0.160.0 이고, 미러 이미지는
+contrib 배포판 `opentelemetry-collector-contrib` 0.160.0 이다. 차트 기본값(appVersion)에
+기대지 않고 values 에 `image.tag` 를 적는다 — 대조 스크립트가 그 줄을 본다.
+
+**이미지를 올릴 때 컴포넌트 이름을 같이 본다.** 0.160.0 은 `file_log`·`k8s_attributes`·
+`kubelet_stats`·`k8s_objects`·`sql_query`·`otlp_grpc` 를 정식 이름으로 받고, 옛 이름
+(`filelog`·`k8sattributes`·`kubeletstats`·`k8sobjects`·`sqlquery`·`otlp`)은 경고를 내는
+별칭으로만 남아 있다. 차트를 올릴 때는 차트의 `UPGRADING.md` 를 먼저 읽는다.
