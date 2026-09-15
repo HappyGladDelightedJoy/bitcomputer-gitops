@@ -2,7 +2,7 @@ apiVersion: v2
 name: bitcomputer
 description: BitComputer EMR 을 이루는 앱·ArangoDB·Gateway·적재 Job 을 한 번에 배포하는 차트
 type: application
-version: 0.3.1
+version: 0.4.0
 # 앱 자체의 버전이 아니다. 이미지 태그는 각 app 에서 따로 받고, 여기 비면
 # (`bitcomputer.image` 헬퍼) 이 값으로 떨어진다. "poc" 로 두어 값을 안 채우고
 # 배포하면 태그가 무엇인지 렌더만 보고 바로 알 수 있게 한다 - latest 는 헬퍼가 막는다.

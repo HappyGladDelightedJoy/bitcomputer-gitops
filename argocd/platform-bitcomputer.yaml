@@ -19,7 +19,7 @@ spec:
   sources:
     - repoURL: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/charts
       chart: bitcomputer
-      targetRevision: 0.3.1
+      targetRevision: 0.4.0
       helm:
         valueFiles:
           - $values/envs/prod/values.yaml
