@@ -6,7 +6,9 @@ ConfigMap 키가 바뀌면 Job 이름이 바뀌어 새 Job 이 만들어지는�
 (charts/bitcomputer/templates/seed-jobs.yaml 참고).
 
 observability 스위치가 계측 대상 앱 컨테이너 env 에만 OTel 변수를 정해진 순서로
-넣고, 끄면 렌더를 바꾸지 않는지도 본다(charts/bitcomputer/templates/_observability.tpl 참고).
+넣는지, 끄면 모든 Deployment 컨테이너 env 가 values 의 apps.<name>.env 그대로인지도
+본다(charts/bitcomputer/templates/_observability.tpl 참고). origin/main 렌더와의 바이트
+비교는 여기서 하지 않는다.
 """
 import copy
 import os
@@ -192,17 +194,36 @@ def render_with(values, *overrides):
         return render("-f", str(override), *overrides)
 
 
+def merged_values(*files):
+    """helm 과 같은 규칙으로 values 파일을 겹친다 - 맵은 합치고, 리스트·스칼라는 바꾸고, null 은 지운다."""
+    def merge(base, override):
+        for key, value in override.items():
+            if value is None:
+                base.pop(key, None)
+            elif isinstance(value, dict) and isinstance(base.get(key), dict):
+                merge(base[key], value)
+            else:
+                base[key] = copy.deepcopy(value)
+        return base
+
+    result = {}
+    for relative in files:
+        merge(result, yaml.safe_load((ROOT / relative).read_text(encoding="utf-8")) or {})
+    return result
+
+
 class AppObservabilityEnv(unittest.TestCase):
     """observability 스위치가 앱 컨테이너 env 에 OTel 변수를 넣고, 끄면 아무것도 바꾸지 않는다."""
 
     @classmethod
     def setUpClass(cls):
-        cls.off = render()
+        # 끈 상태를 envs/prod 값에 기대지 않는다 - envs/prod 에서 스위치를 켜는 PR 에서도 같은 테스트가 돈다.
+        cls.off = render("--set", "observability.enabled=false")
         cls.on = render("--set", "observability.enabled=true")
         prod = yaml.safe_load((ROOT / "envs/prod/values.yaml").read_text(encoding="utf-8"))
         cls.tags = {name: app["image"]["tag"] for name, app in prod["apps"].items()}
 
-    def test_disabled_by_default_injects_nothing(self):
+    def test_disabled_injects_nothing(self):
         for doc in self.off:
             if doc["kind"] != "Deployment":
                 continue
@@ -210,6 +231,24 @@ class AppObservabilityEnv(unittest.TestCase):
             self.assertFalse(names & OTEL_NAMES, doc["metadata"]["name"])
         self.assertEqual(container_env(self.off, "certificate-api"),
                          [{"name": "CERTIFICATE_RABBITMQ_ENABLED", "value": "true"}])
+
+    def test_disabled_app_env_is_exactly_values(self):
+        # 끄면 헬퍼가 apps.<name>.env 를 그대로 돌려줘야 스위치가 없던 차트와 렌더가 같다(병합해도
+        # 파드가 재기동하지 않는다). 헬퍼가 손대는 곳은 컨테이너 env 뿐이라 거기를 values 와 대조한다.
+        apps = merged_values("charts/bitcomputer/values.yaml", "envs/prod/values.yaml")["apps"]
+        checked = set()
+        for doc in self.off:
+            name = doc["metadata"]["name"]
+            if doc["kind"] != "Deployment" or name not in apps:
+                continue   # arangodb 는 apps 가 아니라 arangodb.yaml 이 env 를 직접 쓴다
+            container = doc["spec"]["template"]["spec"]["containers"][0]
+            expected = apps[name].get("env")
+            if expected:
+                self.assertEqual(container.get("env"), expected, name)
+            else:
+                self.assertNotIn("env", container, name)
+            checked.add(name)
+        self.assertLessEqual(set(INSTRUMENTED), checked)
 
     def test_enabling_changes_only_container_env(self):
         # 켜도 env 말고는(이미지·프로브·checksum/config 등) 그대로여야 한다.

@@ -233,8 +233,14 @@ python 과 맞추려고 Spring Boot 구조화 로그(`LOGGING_STRUCTURED_FORMAT_
 ```
 1  -javaagent jar 와 Python SDK 가 든 emr 이미지 태그가 envs/prod/values.yaml 에 반영됐다
 2  platform-otel-node 가 Healthy 다 (노드마다 hostPort 4317)
-3  envs/prod/values.yaml 에 observability: {enabled: true} → 차트 재발행 없이 롤링
+3  envs/prod/values.yaml 에 observability: {enabled: true} 를 넣는 PR → 병합되면 계측 대상
+   Deployment(위 표 6개)만 env 가 바뀌어 롤링한다. 스위치가 든 차트(0.4.0 이상)가 이미 떠 있고
+   Argo CD 가 값은 git main 에서 읽으므로 차트 버전은 올리지 않는다
 ```
+
+이 PR 도 chart CI 를 그대로 통과한다. `tests/test_chart.py` 는 끈 렌더를
+`--set observability.enabled=false` 로 따로 만들고, 켠 렌더는 `--set observability.enabled=true`
+로 만들어 envs/prod 의 스위치 값에 기대지 않는다.
 
 **jar 없는 이미지에서 켜면 JVM 이 못 떠 롤링이 멈춘다.** 멈추면
 `observability.enabled` 를 되돌린다. Python 은 차트 `command` 가 Dockerfile CMD 를
