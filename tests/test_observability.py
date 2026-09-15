@@ -229,6 +229,11 @@ class NodeContract(_Rendered):
         tolerations = daemonset["spec"]["template"]["spec"]["tolerations"]
         self.assertIn({"key": "workload", "operator": "Equal", "value": "ai", "effect": "NoSchedule"}, tolerations)
 
+    def test_daemonset_can_preempt_on_packed_nodes(self):
+        # 앱이 HOST_IP:4317 로 보내므로 노드마다 떠 있어야 한다. 꽉 찬 노드에서도 자리를 얻는다.
+        daemonset = resource(self.docs["node"], "DaemonSet", "otel-node-agent")
+        self.assertEqual(daemonset["spec"]["template"]["spec"].get("priorityClassName"), "system-node-critical")
+
     def test_file_log_excludes_its_own_pods(self):
         exclude = self.config["node"]["receivers"]["file_log"]["exclude"]
         self.assertTrue(any("_otel-node-agent-" in path for path in exclude), exclude)
