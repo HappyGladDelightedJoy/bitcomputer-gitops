@@ -57,15 +57,50 @@ spec:
 {{- end }}
 ---
 {{- if and .Values.seed.xray.enabled .Values.ai.enabled }}
+{{- $xray := $.Values.apps.xraygraph }}
+{{/*
+xraygraph Deployment 와 같은 initContainers(squid-loader) 를 쓴다. tpl 로
+한 번 더 돌리는 이유는 _app.tpl 과 같다 - initContainers 값 안에서
+flask-radiology 의 image 를 bitcomputer.image 헬퍼로 계산해 쓴다.
+*/}}
+{{- $xrayInitContainers := tpl (toYaml $xray.initContainers) $ }}
+{{/*
+seed 결과 자체가 달라지는 xray ConfigMap 키(services/xray-rag 의
+app/config.py · app/ml/factory.py 참고). Job 이름 해시에 넣지 않으면 이 값만
+바뀌었을 때 Job 이름이 그대로라 ArgoCD 가 옛 Job 을 그대로 두고, 이미 끝난
+Job 은 다시 돌지 않는다.
+  USE_TORCH_ANOMALY / USE_TORCH_EMBEDDING  real vs mock 토글
+  SQUID_MODEL_DIR                          anomaly 가중치 경로
+  MODEL_VERSION / MASK_VERSION             케이스 문서에 그대로 저장되는 버전 태그
+  USE_PSPNET_ROI / USE_CV_ROI              ROI 분할기 선택(마스크가 달라진다)
+  PSPNET_ALLOW_DOWNLOAD                    pspnet 로드 성공 여부에 영향
+  EMBEDDING_DIM / EMBEDDING_VERSION        벡터 차원·버전 태그
+  STORAGE_DIR                              이미지·recon·히트맵을 쓰는 경로
+*/}}
+{{- $xraySeedConfigKeys := list "USE_TORCH_ANOMALY" "USE_TORCH_EMBEDDING" "SQUID_MODEL_DIR" "MODEL_VERSION" "MASK_VERSION" "USE_PSPNET_ROI" "USE_CV_ROI" "PSPNET_ALLOW_DOWNLOAD" "EMBEDDING_DIM" "EMBEDDING_VERSION" "STORAGE_DIR" }}
+{{- $xraySeedConfig := dict }}
+{{- range $key := $xraySeedConfigKeys }}
+{{- $noop := set $xraySeedConfig $key (index $.Values.config $key) }}
+{{- end }}
+{{- $podConfigHash := dict "initContainers" $xrayInitContainers "volumes" $xray.volumes "config" $xraySeedConfig | toJson | sha256sum | trunc 8 }}
 # X-ray 코퍼스. 임베딩 계산에 torch 모델이 필요해 xraygraph 이미지에서 돈다 -
 # apps.xraygraph.image 를 그대로 재사용한다(별도 이미지를 만들지 않는다).
+# 모델 로더(initContainers)·스토리지(volumes)도 xraygraph Deployment 와 같은
+# apps.xraygraph values 를 그대로 쓴다 - 두 곳에 따로 적으면 어긋난다(이 Job
+# 은 한동안 initContainers·volumes 없이 돌아 mock 모델로 코퍼스를 채웠고,
+# EFS 마운트가 없어 이미지·recon·히트맵이 컨테이너 임시 디렉터리에 쓰였다 사라졌다).
+#
+# Job 의 Pod spec 은 불변이라, initContainers·volumes·위 ConfigMap 키가 바뀌면
+# 이름에 붙는 해시(8자)가 바뀌어 새 Job 이 생기고 옛 Job 은 prune 된다. 같으면
+# 이름도 그대로라 ArgoCD 가 건드리지 않는다(파일 맨 위 주석의 태그-이름 규칙과
+# 같은 원리).
 #
 # 시더가 끝나면 벡터 인덱스를 만든다(rebuild=True). 순서가 중요하다 - 빈
 # 컬렉션에 만든 벡터 인덱스는 AQL 이 쓰지 못하는데 생성은 성공한 것처럼 보인다.
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: seed-xray-{{ .Values.apps.xraygraph.image.tag }}
+  name: {{ printf "seed-xray-%s-%s" .Values.apps.xraygraph.image.tag $podConfigHash | trunc 63 | trimSuffix "-" }}
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "bitcomputer.labels" (dict "name" "seed-xray" "root" $) | nindent 4 }}
@@ -83,6 +118,10 @@ spec:
           operator: Equal
           value: ai
           effect: NoSchedule
+      {{- if $xray.initContainers }}
+      initContainers:
+        {{- $xrayInitContainers | nindent 8 }}
+      {{- end }}
       containers:
         - name: seed-xray
           image: {{ include "bitcomputer.image" (dict "root" $ "image" .Values.apps.xraygraph.image) }}
@@ -97,7 +136,26 @@ spec:
           envFrom:
             - configMapRef: { name: bitcomputer-config }
             - secretRef: { name: bitcomputer-secrets }
+          {{- with $xray.volumes }}
+          volumeMounts:
+            {{- range . }}
+            - name: {{ .name }}
+              mountPath: {{ .mountPath }}
+            {{- end }}
+          {{- end }}
           resources:
             requests: { cpu: "1", memory: 3Gi }
             limits: { memory: 6Gi }
+      {{- with $xray.volumes }}
+      volumes:
+        {{- range . }}
+        - name: {{ .name }}
+          {{- if .claim }}
+          persistentVolumeClaim:
+            claimName: {{ .claim }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- end }}
+      {{- end }}
 {{- end }}

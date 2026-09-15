@@ -3,3 +3,6 @@
 
 # 로컬에서 kustomize build 산출물을 두지 않는다.
 build/
+
+# tests/ 를 로컬에서 돌릴 때 생기는 바이트코드 캐시.
+__pycache__/
