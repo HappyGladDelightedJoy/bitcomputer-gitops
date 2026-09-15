@@ -303,7 +303,10 @@ class OtelcolValidate(_Rendered):
                 command = [DOCKER, "run", "--rm", "--hostname", "otelcol-validate"]
                 for key, value in env.items():
                     command += ["-e", f"{key}={value}"]
-                command += ["-v", f"{folder}:/conf:ro",
+                # node 의 file_storage 는 만들 때 디렉터리가 있는지 본다. 파드는 hostPath
+                # (DirectoryOrCreate)로 받으므로 여기서는 같은 경로에 빈 tmpfs 를 둔다.
+                command += ["--tmpfs", "/var/lib/otelcol",
+                            "-v", f"{folder}:/conf:ro",
                             "-v", f"{account}:/var/run/secrets/kubernetes.io/serviceaccount:ro",
                             f"{UPSTREAM_IMAGE}:{tag}", "validate", "--config=/conf/relay.yaml"]
                 run(command, env={**os.environ, "MSYS_NO_PATHCONV": "1"})
