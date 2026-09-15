@@ -19,11 +19,18 @@ HELM = os.environ.get("HELM_BINARY", "helm")
 
 
 def render(*overrides):
-    result = subprocess.run(
-        [HELM, "template", "bitcomputer", "charts/bitcomputer", "-n", "bitcomputer",
-         "-f", "envs/prod/values.yaml", *overrides],
-        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True,
-    )
+    try:
+        result = subprocess.run(
+            [HELM, "template", "bitcomputer", "charts/bitcomputer", "-n", "bitcomputer",
+             "-f", "envs/prod/values.yaml", *overrides],
+            cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True,
+        )
+    except subprocess.CalledProcessError as exc:
+        # check=True 만으로 실패하면 helm 이 왜 죽었는지(템플릿 문법 오류 등)가
+        # unittest 출력에 안 보인다 - stderr 를 메시지에 그대로 넣는다.
+        raise AssertionError(
+            f"helm template 실패 (exit {exc.returncode}), overrides={overrides!r}:\n{exc.stderr}"
+        ) from exc
     return [doc for doc in yaml.safe_load_all(result.stdout) if doc]
 
 
@@ -133,6 +140,16 @@ class SeedXrayJobNameHash(unittest.TestCase):
         for docs in (self.prod, render("--set-string", "apps.flask-radiology.image.tag=sha-review")):
             name = self._seed_job_name(docs)
             self.assertLessEqual(len(name), 63, name)
+
+    def test_long_image_tag_does_not_truncate_away_the_hash(self):
+        # 태그를 자르지 않고 그대로 이어 붙이면 63자 제한(trunc 63)이 뒤에 오는
+        # 해시까지 통째로 잘라내, 해시가 바뀌어도 이름이 그대로인 상태가 될 수
+        # 있다 - 태그를 먼저 잘라 해시가 항상 이름 끝에 남게 한다.
+        long_tag = "sha-" + "a" * 80
+        changed = render("--set-string", f"apps.xraygraph.image.tag={long_tag}")
+        name = self._seed_job_name(changed)
+        self.assertLessEqual(len(name), 63, name)
+        self.assertRegex(name, r"-[0-9a-f]{8}$", name)
 
 
 if __name__ == "__main__":

@@ -219,6 +219,11 @@ Ingress 가 아니라 **Gateway API** 를 쓴다(`gateway.enabled: false` 인 DR
 Argo CD 의 sync 타임아웃(120초 고정)이 훅 Job 을 매번 끊기 때문이다(2026-09-04).
 sync-wave 5 라 앱·ArangoDB 가 Healthy 가 된 뒤 돈다.
 
+`seed-xray` 는 이름 끝에 8자 설정 해시가 하나 더 붙는다
+(`seed-xray-sha-abc1234-a1b2c3d4`) - xraygraph 의 모델 로더(initContainers)·
+스토리지(volumes)나 seed 결과를 바꾸는 ConfigMap 키가 바뀌어도 이미지 태그는
+그대로일 수 있어서다. 운영 중 Job 을 찾을 때 태그만 보고 접두 매칭하면 된다.
+
 **멱등이다.** 이미 들어 있으면 건너뛰고 0 으로 끝난다. 부분 적재 상태면 실패로
 끝낸다 - "조금 들어갔다" 를 성공으로 보고하면 화면은 도는데 데이터가 비는
 상태가 만들어진다.

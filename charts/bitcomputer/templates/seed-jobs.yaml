@@ -66,23 +66,35 @@ flask-radiology 의 image 를 bitcomputer.image 헬퍼로 계산해 쓴다.
 {{- $xrayInitContainers := tpl (toYaml $xray.initContainers) $ }}
 {{/*
 seed 결과 자체가 달라지는 xray ConfigMap 키(services/xray-rag 의
-app/config.py · app/ml/factory.py 참고). Job 이름 해시에 넣지 않으면 이 값만
-바뀌었을 때 Job 이름이 그대로라 ArgoCD 가 옛 Job 을 그대로 두고, 이미 끝난
-Job 은 다시 돌지 않는다.
+app/config.py · app/db/schema.py · app/ml/factory.py · app/services/error_map_service.py
+참고). Job 이름 해시에 넣지 않으면 이 값만 바뀌었을 때 Job 이름이 그대로라
+ArgoCD 가 옛 Job 을 그대로 두고, 이미 끝난 Job 은 다시 돌지 않는다.
   USE_TORCH_ANOMALY / USE_TORCH_EMBEDDING  real vs mock 토글
   SQUID_MODEL_DIR                          anomaly 가중치 경로
   MODEL_VERSION / MASK_VERSION             케이스 문서에 그대로 저장되는 버전 태그
   USE_PSPNET_ROI / USE_CV_ROI              ROI 분할기 선택(마스크가 달라진다)
-  PSPNET_ALLOW_DOWNLOAD                    pspnet 로드 성공 여부에 영향
+  PSPNET_ALLOW_DOWNLOAD / PSPNET_CACHE_DIR pspnet 로드 성공 여부에 영향
   EMBEDDING_DIM / EMBEDDING_VERSION        벡터 차원·버전 태그
   STORAGE_DIR                              이미지·recon·히트맵을 쓰는 경로
+  IMAGE_SIZE                               전처리 크기(SQUID 는 256 전제)
+  SEVERITY_HIGH_P95 / SEVERITY_HIGH_AREA / SEVERITY_MEDIUM_P95
+                                            findingTags·간선으로 저장되는 심각도 등급
+  VECTOR_METRIC / VECTOR_NLISTS / VECTOR_NPROBE / VECTOR_TRAINING_ITERS
+                                            seed 끝에 rebuild=True 로 새로 만드는 벡터 인덱스
 */}}
-{{- $xraySeedConfigKeys := list "USE_TORCH_ANOMALY" "USE_TORCH_EMBEDDING" "SQUID_MODEL_DIR" "MODEL_VERSION" "MASK_VERSION" "USE_PSPNET_ROI" "USE_CV_ROI" "PSPNET_ALLOW_DOWNLOAD" "EMBEDDING_DIM" "EMBEDDING_VERSION" "STORAGE_DIR" }}
+{{- $xraySeedConfigKeys := list "USE_TORCH_ANOMALY" "USE_TORCH_EMBEDDING" "SQUID_MODEL_DIR" "MODEL_VERSION" "MASK_VERSION" "USE_PSPNET_ROI" "USE_CV_ROI" "PSPNET_ALLOW_DOWNLOAD" "PSPNET_CACHE_DIR" "EMBEDDING_DIM" "EMBEDDING_VERSION" "STORAGE_DIR" "IMAGE_SIZE" "SEVERITY_HIGH_P95" "SEVERITY_HIGH_AREA" "SEVERITY_MEDIUM_P95" "VECTOR_METRIC" "VECTOR_NLISTS" "VECTOR_NPROBE" "VECTOR_TRAINING_ITERS" }}
 {{- $xraySeedConfig := dict }}
 {{- range $key := $xraySeedConfigKeys }}
 {{- $noop := set $xraySeedConfig $key (index $.Values.config $key) }}
 {{- end }}
 {{- $podConfigHash := dict "initContainers" $xrayInitContainers "volumes" $xray.volumes "config" $xraySeedConfig | toJson | sha256sum | trunc 8 }}
+{{/*
+Job 이름은 63자 제한이다. 태그를 자르지 않고 통째로 붙이면(예: 리뷰 빌드처럼
+평소보다 긴 태그) 뒤에 오는 해시가 trunc 63 에 통째로 잘려나가 "해시가
+바뀌었는데 이름은 그대로"인 상태가 될 수 있다 - 태그 쪽을 먼저 잘라
+"seed-xray-" + tag(<=44) + "-" + hash(8) 이 항상 63자 이내가 되게 한다.
+*/}}
+{{- $xrayJobTag := .Values.apps.xraygraph.image.tag | trunc 44 | trimSuffix "-" }}
 # X-ray 코퍼스. 임베딩 계산에 torch 모델이 필요해 xraygraph 이미지에서 돈다 -
 # apps.xraygraph.image 를 그대로 재사용한다(별도 이미지를 만들지 않는다).
 # 모델 로더(initContainers)·스토리지(volumes)도 xraygraph Deployment 와 같은
@@ -100,7 +112,7 @@ Job 은 다시 돌지 않는다.
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ printf "seed-xray-%s-%s" .Values.apps.xraygraph.image.tag $podConfigHash | trunc 63 | trimSuffix "-" }}
+  name: {{ printf "seed-xray-%s-%s" $xrayJobTag $podConfigHash }}
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "bitcomputer.labels" (dict "name" "seed-xray" "root" $) | nindent 4 }}
