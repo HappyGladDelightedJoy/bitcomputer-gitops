@@ -199,6 +199,26 @@ class GatewayContract(_Rendered):
         self.assertIn('delete_key(attributes, "db.query.text") where attributes["db.system.name"] == "redis"',
                       span["statements"])
 
+    def test_logs_batches_stay_under_gateway_receive_limit(self):
+        # 한도를 넘은 메시지는 ResourceExhausted 로 거절되고 보내는 쪽은 재시도 없이 배치를 버린다.
+        grpc = self.config["gateway"]["receivers"]["otlp"]["protocols"]["grpc"]
+        self.assertGreaterEqual(grpc.get("max_recv_msg_size_mib", 0), 32)
+        limit = grpc["max_recv_msg_size_mib"] * 1024 * 1024
+        # 로그 한 건의 최악 크기: container 가 합친 줄(max_log_size)이 body 와 json_parser 가 푼
+        # attributes 로 두 번 실리고, 파일 경로 같은 속성이 조금 붙는다. cluster 의 k8s_objects 도
+        # 같은 기준으로 본다.
+        operators = self.config["node"]["receivers"]["file_log"]["operators"]
+        max_log_size = next(op for op in operators if op["type"] == "container")["max_log_size"]
+        per_record = 2 * max_log_size + 4096
+        for component in ("node", "cluster"):
+            with self.subTest(component=component):
+                config = self.config[component]
+                batches = [p for p in config["service"]["pipelines"]["logs"]["processors"] if p.split("/")[0] == "batch"]
+                self.assertEqual(len(batches), 1, batches)
+                cap = config["processors"][batches[0]].get("send_batch_max_size", 0)
+                self.assertGreater(cap, 0)   # 0 이면 개수 제한이 없다
+                self.assertLessEqual(cap * per_record, limit // 2, f"{batches[0]} send_batch_max_size={cap}")
+
 
 class NodeContract(_Rendered):
     def test_daemonset_listens_on_host_port_and_tolerates_ai(self):

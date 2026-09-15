@@ -329,6 +329,12 @@ alternateConfig:
       timeout: 5s
       send_batch_size: 1000
       send_batch_max_size: 2000
+    # k8s_objects 는 객체 하나(Argo CD Application 의 status 등)를 로그 한 건으로 싣는다. 개수로만
+    # 2000 건을 묶으면 gateway 수신 한도(32MiB)를 넘을 수 있어 node 의 batch/logs 와 같게 자른다.
+    batch/logs:
+      timeout: 5s
+      send_batch_size: 64
+      send_batch_max_size: 64
 
   exporters:
     otlp_grpc/gateway:
@@ -365,5 +371,5 @@ alternateConfig:
         exporters: [otlp_grpc/gateway]
       logs:
         receivers: [k8s_objects]
-        processors: [memory_limiter, resource/cluster, batch]
+        processors: [memory_limiter, resource/cluster, batch/logs]
         exporters: [otlp_grpc/gateway]

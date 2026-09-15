@@ -93,6 +93,10 @@ alternateConfig:
       protocols:
         grpc:
           endpoint: ${env:MY_POD_IP}:4317
+          # 기본 한도는 grpc-go 의 4MiB(압축을 푼 크기)다. 넘으면 ResourceExhausted 로 거절되고
+          # node·cluster 는 재시도 없이 배치를 버린다. 그쪽 logs 배치는 이보다 한참 작게 자른다
+          # (node-values.yaml·cluster-values.yaml 의 batch/logs).
+          max_recv_msg_size_mib: 32
           # node·cluster 는 gRPC 연결 하나를 오래 붙잡아 Service 뒤 한 파드로만 보낸다.
           # 연결 수명을 끊어 두 레플리카로 다시 흩어지게 한다.
           keepalive:

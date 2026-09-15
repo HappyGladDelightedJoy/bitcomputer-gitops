@@ -201,6 +201,13 @@ alternateConfig:
       timeout: 5s
       send_batch_size: 1000
       send_batch_max_size: 2000
+    # 로그 줄은 최대 100KiB(container max_log_size)이고 JSON 줄은 body 와 푼 attributes 로
+    # 두 번 실려 한 건이 200KiB 까지 간다. 개수로만 2000 건을 묶으면 gateway 수신 한도(32MiB)를
+    # 넘어 배치째 버려진다. 64 건이면 최악에도 약 13MiB 다(tests/test_observability.py 가 계산한다).
+    batch/logs:
+      timeout: 5s
+      send_batch_size: 64
+      send_batch_max_size: 64
 
   exporters:
     otlp_grpc/gateway:
@@ -243,5 +250,5 @@ alternateConfig:
         exporters: [otlp_grpc/gateway]
       logs:
         receivers: [otlp, file_log]
-        processors: [memory_limiter, k8s_attributes, resource_detection, resource/cluster, batch]
+        processors: [memory_limiter, k8s_attributes, resource_detection, resource/cluster, batch/logs]
         exporters: [otlp_grpc/gateway]
