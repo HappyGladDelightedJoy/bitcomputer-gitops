@@ -1,8 +1,10 @@
 # argocd/
 
-app-of-apps 의 몸통. Argo CD 가 `root` Application 을 통해 이 디렉터리 전체를
-스스로 발견해 관리한다(자기 자신 포함). Argo CD 자체는 **EKS Capability(AWS
-관리형)** 라 이 레포가 설치하지 않는다 — infra 레포 `eksctl/argocd-capability.yaml`.
+app-of-apps 의 몸통. Argo CD 가 `root` Application 을 통해 이 디렉터리 **바로 아래
+파일**을 스스로 발견해 관리한다(자기 자신 포함). 하위 디렉터리는 읽지 않으므로
+(`recurse` 기본값 false) `argocd/staged/` 는 배포되지 않는다 — 아래 "argocd/staged/" 절.
+Argo CD 자체는 **EKS Capability(AWS 관리형)** 라 이 레포가 설치하지 않는다 — infra 레포
+`eksctl/argocd-capability.yaml`.
 
 ## 왜 관리형인가
 
