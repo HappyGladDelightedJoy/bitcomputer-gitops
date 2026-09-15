@@ -201,7 +201,8 @@ env 는 이 순서로 들어간다.
 5  OTEL_EXPORTER_OTLP_PROTOCOL                grpc
 6  OTEL_RESOURCE_ATTRIBUTES                   deployment.environment=prod,service.version=<이미지 태그>,k8s.pod.ip=$(POD_IP)
 7  OTEL_LOGS_EXPORTER                         none
-8  java    JAVA_TOOL_OPTIONS                  -javaagent:/opt/otel/opentelemetry-javaagent.jar <기존 값>
+8  java    JAVA_TOOL_OPTIONS                  -javaagent:/opt/otel/opentelemetry-javaagent.jar <config.JAVA_TOOL_OPTIONS>
+                                              (apps.<name>.env 에 없을 때만. 있으면 9 의 제자리에서 합친다)
    java    LOGGING_STRUCTURED_FORMAT_CONSOLE  logstash
    java    SPRING_JPA_SHOW_SQL                "false"
    python  OTEL_PYTHON_LOG_CORRELATION        "true"
@@ -213,10 +214,15 @@ env 는 이 순서로 들어간다.
 내보내기를 포기한다.
 
 **JAVA_TOOL_OPTIONS 는 합친다.** env 가 envFrom(ConfigMap)보다 우선이라 그냥
-넣으면 기존 옵션이 사라진다. `apps.<name>.env` 에 값이 있으면 그것을, 없으면
-`config.JAVA_TOOL_OPTIONS` 를 `-javaagent` 뒤에 붙인다. `valueFrom` 으로 준
-JAVA_TOOL_OPTIONS 는 합칠 수 없어 렌더를 실패시킨다. 위 목록의 다른 이름을
-`apps.<name>.env` 에 또 적어도 렌더가 실패한다.
+넣으면 기존 옵션이 사라진다. 고르는 값은 평소와 같고, 목록 안 위치와 `$(VAR)`
+해석도 켜기 전과 같게 둔다.
+
+- `apps.<name>.env` 에 있으면 **그 자리에서** value 만 `-javaagent:<경로> <기존 값>` 으로
+  바꾼다. 8 로 끌어올리면 그 값이 앞쪽 env 를 `$(FOO)` 로 참조할 때 펼쳐지지 않는다.
+- 없으면 `config.JAVA_TOOL_OPTIONS` 를 붙여 8 에 넣는다. ConfigMap(envFrom) 값은
+  kubelet 이 펼치지 않으므로 `$` 를 `$$` 로 바꿔 글자 그대로 남긴다.
+- `valueFrom` 으로 준 JAVA_TOOL_OPTIONS 는 합칠 수 없어 렌더를 실패시킨다. 위 목록의
+  다른 이름을 `apps.<name>.env` 에 또 적어도 렌더가 실패한다.
 
 **java 에서는 JSON 로그가 같이 켜진다.** 스위치를 켜면 JSON 로그도 켜진다는 뜻을
 python 과 맞추려고 Spring Boot 구조화 로그(`LOGGING_STRUCTURED_FORMAT_CONSOLE=logstash`)를

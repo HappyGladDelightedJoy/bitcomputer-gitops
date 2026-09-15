@@ -281,13 +281,37 @@ class AppObservabilityEnv(unittest.TestCase):
         options = [e for e in env if e["name"] == "JAVA_TOOL_OPTIONS"]
         self.assertEqual(options, [{"name": "JAVA_TOOL_OPTIONS",
                                     "value": f"{JAVA_AGENT} -XX:MaxRAMPercentage=75"}])
-        self.assertEqual(env[-1], {"name": "FOO", "value": "bar"})
+        self.assertEqual(env[-2:], [options[0], {"name": "FOO", "value": "bar"}])
+
+    def test_app_env_java_tool_options_stay_in_place(self):
+        # 앞에 둔 FOO 를 $(FOO) 로 참조한다. 끌어올리면 kubelet 이 펼치지 못해 글자 그대로 남는다.
+        values = {"apps": {"spring-boot": {"env": [
+            {"name": "FOO", "value": "a"},
+            {"name": "JAVA_TOOL_OPTIONS", "value": "-Dfoo=$(FOO)"}]}}}
+        env = container_env(render_with(values, "--set", "observability.enabled=true"), "spring-boot")
+        self.assertEqual(env[-2:], [{"name": "FOO", "value": "a"},
+                                    {"name": "JAVA_TOOL_OPTIONS", "value": f"{JAVA_AGENT} -Dfoo=$(FOO)"}])
+        self.assertEqual([e["name"] for e in env].count("JAVA_TOOL_OPTIONS"), 1)
 
     def test_existing_java_tool_options_in_config_are_merged(self):
         # env 는 envFrom(ConfigMap)을 덮는다 - 합치지 않으면 ConfigMap 의 옵션이 사라진다.
         docs = render("--set", "observability.enabled=true",
                       "--set-string", "config.JAVA_TOOL_OPTIONS=-Xss1m")
         self.assertEqual(env_map(docs, "spring-boot")["JAVA_TOOL_OPTIONS"]["value"], f"{JAVA_AGENT} -Xss1m")
+        # 앱 env 에 없으면 OTel 묶음의 8번째 자리에 들어간다.
+        self.assertEqual(container_env(docs, "spring-boot")[7]["name"], "JAVA_TOOL_OPTIONS")
+
+    def test_config_java_tool_options_keep_literal_dollar(self):
+        # ConfigMap(envFrom) 값은 kubelet 이 펼치지 않는다. env value 로 옮길 때 $ 를 $$ 로 바꿔야 뜻이 같다.
+        docs = render_with({"config": {"JAVA_TOOL_OPTIONS": "-Dx=$$ -Dy=$(TZ)"}}, "--set", "observability.enabled=true")
+        self.assertEqual(env_map(docs, "spring-boot")["JAVA_TOOL_OPTIONS"]["value"],
+                         f"{JAVA_AGENT} -Dx=$$$$ -Dy=$$(TZ)")
+
+    def test_java_tool_options_from_value_from_fails(self):
+        with self.assertRaises(AssertionError) as ctx:
+            render_with({"apps": {"spring-boot": {"env": [{"name": "JAVA_TOOL_OPTIONS", "valueFrom": {
+                "configMapKeyRef": {"name": "x", "key": "y"}}}]}}}, "--set", "observability.enabled=true")
+        self.assertIn("valueFrom", str(ctx.exception))
 
     def test_per_app_switch_and_service_name_override(self):
         docs = render("--set", "observability.enabled=true",

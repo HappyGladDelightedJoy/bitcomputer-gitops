@@ -19,9 +19,14 @@ k8s.pod.ip 는 노드 Collector k8s_attributes 의 1순위 연결 키다. hostPo
 연결의 원본 IP 가 파드 IP 라는 보장이 없어, 앱이 자기 IP 를 직접 싣는다.
 
 **JAVA_TOOL_OPTIONS 는 합친다.** env 는 envFrom(ConfigMap)보다 우선이라 그냥
-넣으면 기존 옵션이 사라진다. apps.<name>.env 값이 있으면 그것을, 없으면
-config.JAVA_TOOL_OPTIONS 를 -javaagent 뒤에 붙인다(평소 우선순위와 같다).
-python 앱에는 넣지 않는다.
+넣으면 기존 옵션이 사라진다. 어느 값을 고르는지는 평소와 같고(apps.<name>.env
+값, 없으면 config.JAVA_TOOL_OPTIONS), 목록 안 위치와 $(VAR) 해석도 켜기 전과
+같게 둔다. python 앱에는 넣지 않는다.
+  - apps.<name>.env 에 있으면 그 자리에서 value 만 "-javaagent:<경로> <기존 값>"
+    으로 바꾼다. 앞으로 끌어올리면 그 값이 참조하던 앞쪽 env 의 $(VAR) 가 안 펼쳐진다.
+  - 없으면 config 값을 붙여 아래 OTel 묶음에 넣는다. ConfigMap(envFrom) 값은
+    kubelet 이 펼치지 않으므로 "$" 를 "$$" 로 바꿔 글자 그대로 남긴다.
+  - valueFrom 으로 준 것은 합칠 수 없어 렌더를 실패시킨다.
 
 java runtime 은 spring-boot(apps/api) 하나다. 스위치를 켜면 JSON 로그도 켜진다는
 뜻을 python 과 맞추려고 Spring Boot 구조화 로그(logstash)를 켜고, 여러 줄로
@@ -44,10 +49,8 @@ java runtime 은 spring-boot(apps/api) 하나다. 스위치를 켜면 JSON 로�
 {{- end -}}
 {{- $environment := required "observability.environment 가 비었다" $global.environment -}}
 {{- $reserved := list "HOST_IP" "POD_IP" "OTEL_SERVICE_NAME" "OTEL_EXPORTER_OTLP_ENDPOINT" "OTEL_EXPORTER_OTLP_PROTOCOL" "OTEL_RESOURCE_ATTRIBUTES" "OTEL_LOGS_EXPORTER" "OTEL_PYTHON_LOG_CORRELATION" "LOGGING_STRUCTURED_FORMAT_CONSOLE" "SPRING_JPA_SHOW_SQL" -}}
-{{- $javaOpts := "" -}}
-{{- if hasKey ($root.Values.config | default (dict)) "JAVA_TOOL_OPTIONS" -}}
-{{- $javaOpts = index $root.Values.config "JAVA_TOOL_OPTIONS" | toString -}}
-{{- end -}}
+{{- $agent := printf "-javaagent:%s" $global.javaAgentPath -}}
+{{- $appJavaOpts := false -}}
 {{- $rest := list -}}
 {{- range $env -}}
 {{- if has .name $reserved -}}
@@ -56,7 +59,9 @@ java runtime 은 spring-boot(apps/api) 하나다. 스위치를 켜면 JSON 로�
 {{- if .valueFrom -}}
 {{- fail (printf "apps.%s.env 의 JAVA_TOOL_OPTIONS 는 value 로만 줄 수 있다 - valueFrom 은 -javaagent 와 합칠 수 없다" $name) -}}
 {{- end -}}
-{{- $javaOpts = .value | default "" | toString -}}
+{{- /* 원래 자리에서 값만 바꾼다. 앞쪽 env 를 참조하는 $(VAR) 가 그대로 펼쳐진다. */ -}}
+{{- $rest = append $rest (dict "name" .name "value" (printf "%s %s" $agent (.value | default "" | toString) | trim)) -}}
+{{- $appJavaOpts = true -}}
 {{- else -}}
 {{- $rest = append $rest . -}}
 {{- end -}}
@@ -70,7 +75,14 @@ java runtime 은 spring-boot(apps/api) 하나다. 스위치를 켜면 JSON 로�
 {{- $out = append $out (dict "name" "OTEL_RESOURCE_ATTRIBUTES" "value" (printf "deployment.environment=%s,service.version=%s,k8s.pod.ip=$(POD_IP)" $environment $tag)) -}}
 {{- $out = append $out (dict "name" "OTEL_LOGS_EXPORTER" "value" "none") -}}
 {{- if eq $runtime "java" -}}
-{{- $out = append $out (dict "name" "JAVA_TOOL_OPTIONS" "value" (printf "-javaagent:%s %s" $global.javaAgentPath $javaOpts | trim)) -}}
+{{- if not $appJavaOpts -}}
+{{- $configJavaOpts := "" -}}
+{{- if hasKey ($root.Values.config | default (dict)) "JAVA_TOOL_OPTIONS" -}}
+{{- /* envFrom 값은 kubelet 이 펼치지 않는다. env value 로 옮기면 펼쳐지므로 $ 를 이스케이프한다. */ -}}
+{{- $configJavaOpts = index $root.Values.config "JAVA_TOOL_OPTIONS" | toString | replace "$" "$$" -}}
+{{- end -}}
+{{- $out = append $out (dict "name" "JAVA_TOOL_OPTIONS" "value" (printf "%s %s" $agent $configJavaOpts | trim)) -}}
+{{- end -}}
 {{- $out = append $out (dict "name" "LOGGING_STRUCTURED_FORMAT_CONSOLE" "value" "logstash") -}}
 {{- $out = append $out (dict "name" "SPRING_JPA_SHOW_SQL" "value" "false") -}}
 {{- else -}}
