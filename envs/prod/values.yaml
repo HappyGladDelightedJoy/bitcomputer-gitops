@@ -55,19 +55,19 @@ serviceAccounts:
 # bitcomputer.image 헬퍼가 막는다.
 apps:
   spring-boot:
-    image: { tag: "sha-d6ba3ad" }
+    image: { tag: "sha-f69333b" }
   frontend:
     image: { tag: "sha-d6ba3ad" }
   llm-gateway:
-    image: { tag: "sha-d6ba3ad" }
+    image: { tag: "sha-f69333b" }
   prescription-api:
-    image: { tag: "sha-d6ba3ad" }
+    image: { tag: "sha-f69333b" }
   certificate-api:
-    image: { tag: "sha-d6ba3ad" }
+    image: { tag: "sha-f69333b" }
   validation-agent:
-    image: { tag: "sha-d6ba3ad" }
+    image: { tag: "sha-f69333b" }
   xraygraph:
-    image: { tag: "sha-d6ba3ad" }
+    image: { tag: "sha-f69333b" }
   flask-radiology:
     image: { tag: "sha-d6ba3ad" }
 
