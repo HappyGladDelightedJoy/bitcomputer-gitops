@@ -1,0 +1,7 @@
+# Windows 체크아웃이 core.autocrlf=true 로 텍스트 파일을 CRLF 로 받으면, 파일 내용이
+# 그대로 들어가는 자원(스크립트, 헬름 템플릿, ConfigMap 에 인라인된 파일)에 \r 이
+# 섞인다. infra 에서는 로컬 apply 한 Bastion 의 user_data 에 CRLF 가 박혀 리눅스 CI 의
+# plan 이 교체를 요구하는 일이 실제로 있었다 (2026-09-16, bitcomputer-infra#63).
+#
+# 작업 트리도 LF 로 고정한다. core.autocrlf 설정과 무관하게 적용된다.
+* text=auto eol=lf
