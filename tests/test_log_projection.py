@@ -92,7 +92,10 @@ class LogProjection(unittest.TestCase):
                     "model": "apac.amazon.nova-pro-v1:0", "caller": "certificate-api",
                     "outcome": "failed", "attempts": 2, "upstreamStatus": 429,
                     "inputTokens": 42, "outputTokens": 11, "latencyMs": 480.5,
-                    "estimatedCostUsd": 0.001, "failureDetail": RAW, "message": RAW}),
+                    "estimatedCostUsd": 0.001, "failureDetail": RAW, "message": RAW,
+                    "diagnostic": {"schema": "emr.diagnostic.v1", "code": "UPSTREAM_RATE_LIMITED",
+                        "provider_code": "ThrottlingException", "stage": "upstream", "dependency": "llm"}},
+                    container="llm-gateway"),
             fixture("bitcomputer", {"logger_name": "application", "error.type": "IOException",
                     "action": RAW, "job_id": RAW, "outcome": RAW, "message": RAW}),
             fixture("bitcomputer", {}, RAW + "\nSELECT * FROM patient\nexception: " + RAW),
@@ -181,6 +184,8 @@ class LogProjection(unittest.TestCase):
                     self.assertEqual(str(llm["upstreamStatus"]), "429")
                     self.assertEqual(str(llm["attempts"]), "2")
                     self.assertEqual(llm["latencyMs"], 480.5)
+                    llm_detail = {a["key"]: next(iter(a["value"].values())) for a in llm["diagnostic"]["values"]}
+                    self.assertEqual(llm_detail["provider_code"], "ThrottlingException")
                     general = next(fields for fields in fieldsets if fields.get("logger_name") == "application")
                     self.assertEqual(general["error.type"], "IOException")
                     self.assertNotIn("action", general)
