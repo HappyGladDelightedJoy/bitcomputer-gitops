@@ -63,10 +63,10 @@ write 권한은 어디에도 없다 — Capability Role 은 `codeconnections:Use
 | -1 | `karpenter-resources` | EC2NodeClass·NodePool. 컨트롤러가 뜬 다음 |
 | 0 | `bitcomputer` | 애플리케이션 본체 |
 | (없음) | `root` | app-of-apps 자기 자신. wave 애노테이션이 없으면 0 취급이라 상관없다 — 이미 떠 있어야 나머지가 discover 된다 |
-| 1 | `observability-resources` | `argocd/staged/` 에 있어 아직 만들어지지 않는다. 켜는 법은 `argocd/staged/README.md` |
-| 2 | `otel-gateway` | `argocd/staged/` 에 있어 아직 만들어지지 않는다. 켜는 법은 `argocd/staged/README.md` |
-| 3 | `otel-node` | `argocd/staged/` 에 있어 아직 만들어지지 않는다. 켜는 법은 `argocd/staged/README.md` |
-| 3 | `otel-cluster` | `argocd/staged/` 에 있어 아직 만들어지지 않는다. 켜는 법은 `argocd/staged/README.md` |
+| 1 | `observability-resources` | 활성 경로. 관측 namespace·시크릿·DB 연결 설정 |
+| 2 | `otel-gateway` | 활성 경로. PrivateLink를 통한 Datadog 전송 |
+| 3 | `otel-node` | 활성 경로. 노드별 OTLP 수신·kubelet·보호된 앱 로그 |
+| 3 | `otel-cluster` | 활성 경로. 클러스터 상태·이벤트·작업 DB 지표 |
 
 ## argocd/staged/
 
@@ -77,7 +77,8 @@ write 권한은 어디에도 없다 — Capability Role 은 `codeconnections:Use
 
 켜는 것은 `git mv argocd/staged/platform-<x>.yaml argocd/` 커밋 하나다(끄는 것은 그 반대).
 **root 에 `directory.recurse: true` 를 켜면 staged 에 있는 것까지 한꺼번에 배포된다.**
-순서와 전제는 `argocd/staged/README.md`.
+관측 스택의 확인·롤백 순서는 `docs/observability-activation.md`.
+Application의 wave만으로 자식 파드의 Ready까지 보장되지는 않으므로 별도 확인한다.
 
 ## multi-source
 
