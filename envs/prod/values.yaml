@@ -15,13 +15,16 @@ config:
   # 테라폼 output mq_amqps_endpoint (호스트만, 포트는 5671 고정 - values.yaml)
   RABBITMQ_HOST: "b-1285f0b7-2f53-4b04-b208-ce258bae9ef8.mq.ap-northeast-2.on.aws"
   SPRING_RABBITMQ_HOST: "b-1285f0b7-2f53-4b04-b208-ce258bae9ef8.mq.ap-northeast-2.on.aws"
-  # 테라폼 output cloudfront_domain_name. 차트 기본값 "*" 는 allowCredentials=true 와
+  # 브라우저가 실제로 쓰는 주소만 적는다. 차트 기본값 "*" 는 allowCredentials=true 와
   # 조합이 안 된다(Spring 이 예외를 던져 브라우저 요청이 전부 401). 파드는 ALB 에서
   # http 로 받으므로 https Origin 을 교차 출처로 보기 때문에 명시가 필요하다.
   # 쉼표로 여러 개를 준다(SecurityConfig 가 "\s*,\s*" 로 자른다). 와일드카드
   # 서브도메인은 못 쓴다 - setAllowedOrigins 는 정확히 일치만 본다. 새 서브도메인을
   # 쓰려면 여기에 그 호스트를 그대로 적는다.
-  CORS_ALLOWED_ORIGINS: "https://d3kplsjs3dpq14.cloudfront.net,https://www.bespin-global.cloud"
+  #
+  # CloudFront 도메인은 여기 넣지 않는다. 배포를 새로 만들 때마다 바뀌어 구축마다 값
+  # PR 이 생겼다. 커스텀 도메인은 그대로이고, infra edge 단계가 그 DNS 레코드를 만든다.
+  CORS_ALLOWED_ORIGINS: "https://www.bespin-global.cloud"
 
 externalSecrets:
   rds:
