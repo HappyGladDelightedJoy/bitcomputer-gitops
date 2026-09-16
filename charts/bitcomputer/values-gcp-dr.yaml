@@ -34,3 +34,8 @@ gateway:
 # 붙이는 별도 작업).
 externalSecrets:
   enabled: false
+
+# GKE 에는 OTel Collector 가 없다. 기본값도 false 지만 prod 에서 켜는 곳은
+# envs/prod/values.yaml 이라 DR 렌더에는 닿지 않는다 - 의도를 명시적으로 남긴다.
+observability:
+  enabled: false

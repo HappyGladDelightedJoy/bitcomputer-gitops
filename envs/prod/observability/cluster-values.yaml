@@ -1,0 +1,377 @@
+# otel-cluster. 클러스터 전체에 하나만 있어야 하는 수집을 맡는다 - 레플리카가 둘이면
+# 같은 지표·이벤트가 두 번 나간다. 그래서 replicas 1, Recreate 다.
+#
+#   k8s_cluster   Deployment·파드 상태, 노드 condition
+#   k8s_objects   이벤트, Gateway·HTTPRoute, Argo CD Application
+#   prometheus    karpenter · external-secrets · aws-load-balancer-controller · Collector 자체
+#   sql_query     validation_job · certificate_job 상태별 건수 · 가장 오래된 PENDING/RUNNING 나이 · 최근 5분 완료 건수
+#
+# argocd/staged/platform-otel-cluster.yaml 이 이 파일을 읽는다.
+
+mode: deployment
+fullnameOverride: otel-cluster
+
+# check-mirror-versions.sh 가 이 파일의 첫 "tag:" 줄을 읽는다. image 블록을 맨 위에 둔다.
+image:
+  repository: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/otel-collector-contrib
+  tag: "0.160.0"
+command:
+  name: otelcol-contrib
+
+replicaCount: 1
+rollout:
+  strategy: Recreate
+
+nodeSelector:
+  workload: system
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+# 받는 포트가 없다. Service 도 만들지 않는다(자체 지표는 파드 IP 로 긁는다).
+service:
+  enabled: false
+ports:
+  otlp:
+    enabled: false
+  otlp-http:
+    enabled: false
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+  metrics:
+    enabled: true
+
+clusterRole:
+  create: true
+  rules:
+    # k8s_cluster
+    - apiGroups: [""]
+      resources: ["events", "namespaces", "namespaces/status", "nodes", "nodes/spec", "pods", "pods/status", "replicationcontrollers", "replicationcontrollers/status", "resourcequotas", "services"]
+      verbs: ["get", "list", "watch"]
+    - apiGroups: ["apps"]
+      resources: ["daemonsets", "deployments", "replicasets", "statefulsets"]
+      verbs: ["get", "list", "watch"]
+    - apiGroups: ["batch"]
+      resources: ["jobs", "cronjobs"]
+      verbs: ["get", "list", "watch"]
+    - apiGroups: ["autoscaling"]
+      resources: ["horizontalpodautoscalers"]
+      verbs: ["get", "list", "watch"]
+    # k8s_objects
+    - apiGroups: ["events.k8s.io"]
+      resources: ["events"]
+      verbs: ["get", "list", "watch"]
+    - apiGroups: ["gateway.networking.k8s.io"]
+      resources: ["gateways", "httproutes"]
+      verbs: ["get", "list", "watch"]
+    - apiGroups: ["argoproj.io"]
+      resources: ["applications"]
+      verbs: ["get", "list", "watch"]
+    # prometheus kubernetes_sd(role: pod) 는 위 pods list·watch 로 충분하다.
+
+# DB 접속 정보. 계정은 ExternalSecret otel-db-reader(platform/observability/externalsecret-db.yaml)가
+# Secrets Manager emr-platform/prod/observability-db 에서 OTEL_DB_USERNAME·OTEL_DB_PASSWORD 로
+# 만들고, 비밀이 아닌 호스트는 ConfigMap otel-db(platform/observability/otel-db.yaml)의 OTEL_DB_HOST 다.
+extraEnvsFrom:
+  - secretRef:
+      name: otel-db-reader
+  - configMapRef:
+      name: otel-db
+extraEnvs:
+  # RDS 서버 인증서는 공용 신뢰 저장소에 없는 Amazon RDS CA 가 서명한다. Go 는
+  # SSL_CERT_DIR 의 파일을 시스템 루트에 더한다(이미지의 기본 번들은 그대로 읽는다) -
+  # MySQL 드라이버의 tls=true 가 그 루트로 검증한다. DSN 으로 CA 파일을 줄 방법이 없다.
+  - name: SSL_CERT_DIR
+    value: /etc/rds-ca
+extraVolumes:
+  - name: rds-ca
+    configMap:
+      name: rds-ca
+extraVolumeMounts:
+  - name: rds-ca
+    mountPath: /etc/rds-ca
+    readOnly: true
+
+# gateway-values.yaml 과 같은 이유로 alternateConfig 다.
+alternateConfig:
+  extensions:
+    health_check:
+      endpoint: ${env:MY_POD_IP}:13133
+
+  receivers:
+    k8s_cluster:
+      auth_type: serviceAccount
+      collection_interval: 30s
+      node_conditions_to_report: [Ready, MemoryPressure, DiskPressure, PIDPressure]
+      allocatable_types_to_report: [cpu, memory, pods]
+
+    k8s_objects:
+      auth_type: serviceAccount
+      objects:
+        - name: events
+          group: events.k8s.io
+          mode: watch
+          exclude_watch_type: [DELETED]
+        # 상태(ALB 주소·조건) 스냅숏. 바뀔 때만 보려면 watch 지만, 적은 수를 5분마다
+        # 통째로 보는 편이 재시작 뒤 빈 구간이 없다.
+        - name: gateways
+          group: gateway.networking.k8s.io
+          mode: pull
+          interval: 5m
+        - name: httproutes
+          group: gateway.networking.k8s.io
+          mode: pull
+          interval: 5m
+        - name: applications
+          group: argoproj.io
+          namespaces: [argocd]
+          mode: pull
+          interval: 5m
+
+    prometheus:
+      config:
+        scrape_configs:
+          # 컨트롤러 Service 가 없거나(external-secrets·LB 컨트롤러 차트 기본값) 이름이
+          # 바뀌어도 되게 파드를 직접 찾는다. 해당 Application 의 values 는 건드리지 않는다.
+          - job_name: karpenter
+            scrape_interval: 60s
+            kubernetes_sd_configs:
+              - role: pod
+                namespaces:
+                  names: [karpenter]
+            relabel_configs:
+              - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+                regex: karpenter
+                action: keep
+              - source_labels: [__meta_kubernetes_pod_container_port_name]
+                regex: http-metrics
+                action: keep
+          - job_name: external-secrets
+            scrape_interval: 60s
+            kubernetes_sd_configs:
+              - role: pod
+                namespaces:
+                  names: [external-secrets]
+            relabel_configs:
+              - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+                regex: "external-secrets(-webhook|-cert-controller)?"
+                action: keep
+              - source_labels: [__meta_kubernetes_pod_container_port_name]
+                regex: metrics
+                action: keep
+          - job_name: aws-load-balancer-controller
+            scrape_interval: 60s
+            kubernetes_sd_configs:
+              - role: pod
+                namespaces:
+                  names: [kube-system]
+            relabel_configs:
+              - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+                regex: aws-load-balancer-controller
+                action: keep
+              - source_labels: [__meta_kubernetes_pod_container_port_name]
+                regex: metrics-server
+                action: keep
+          # node·cluster·gateway 세 Collector 의 자체 지표(8888). 큐 적체·거절·전송 실패가 여기 있다.
+          - job_name: otel-collector
+            scrape_interval: 60s
+            kubernetes_sd_configs:
+              - role: pod
+                namespaces:
+                  names: [observability]
+            relabel_configs:
+              - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+                regex: opentelemetry-collector
+                action: keep
+              - source_labels: [__meta_kubernetes_pod_container_port_name]
+                regex: metrics
+                action: keep
+
+    # 비동기 job 이 쌓이는지 본다. 읽기 전용 계정(otel_job_reader)과 뷰(emr_observability.*_state)는
+    # emr 레포 scripts/observability/create-reader.sql, 아래 SQL 원문은 같은 레포
+    # scripts/observability/validate-queries.sql 과 글자까지 같아야 한다.
+    #
+    # 시각 변환은 뷰가 한다 - 앱이 Asia/Seoul 벽시계로 넣은 시각에서 9시간을 뺀 *_utc 컬럼을
+    # 주므로 여기서는 UTC_TIMESTAMP() 와 바로 비교한다. 나이가 음수면 그 전제가 깨졌다는 신호다.
+    # 계정에 bitcomputer 권한이 없어 기본 DB 가 emr_observability 여야 한다.
+    sql_query:
+      driver: mysql
+      host: ${env:OTEL_DB_HOST}
+      port: 3306
+      database: emr_observability
+      username: ${env:OTEL_DB_USERNAME}
+      password: ${env:OTEL_DB_PASSWORD}
+      additional_params:
+        tls: "true"
+        timeout: 5s
+        readTimeout: 15s
+      collection_interval: 60s
+      timeout: 10s
+      max_open_conn: 1
+      queries:
+        - sql: |
+            SELECT j.job_type, s.job_status,
+                   CASE s.job_status
+                     WHEN 'pending' THEN j.pending
+                     WHEN 'running' THEN j.running
+                     WHEN 'done'    THEN j.done
+                     WHEN 'failed'  THEN j.failed
+                     ELSE 0
+                   END AS job_count
+            FROM (
+              SELECT 'validation' AS job_type,
+                     COUNT(CASE WHEN status = 'PENDING' THEN 1 END) AS pending,
+                     COUNT(CASE WHEN status = 'RUNNING' THEN 1 END) AS running,
+                     COUNT(CASE WHEN status = 'DONE'    THEN 1 END) AS done,
+                     COUNT(CASE WHEN status = 'FAILED'  THEN 1 END) AS failed
+              FROM emr_observability.validation_job_state
+              UNION ALL
+              SELECT 'certificate',
+                     COUNT(CASE WHEN status = 'PENDING' THEN 1 END),
+                     COUNT(CASE WHEN status = 'RUNNING' THEN 1 END),
+                     COUNT(CASE WHEN status = 'DONE'    THEN 1 END),
+                     COUNT(CASE WHEN status = 'FAILED'  THEN 1 END)
+              FROM emr_observability.certificate_job_state
+            ) AS j
+            CROSS JOIN (
+              SELECT 'pending' AS job_status
+              UNION ALL SELECT 'running'
+              UNION ALL SELECT 'done'
+              UNION ALL SELECT 'failed'
+            ) AS s
+            ORDER BY j.job_type, s.job_status
+          metrics:
+            - metric_name: emr.async_job.count
+              value_column: job_count
+              attribute_columns: [job_type, job_status]
+              data_type: gauge
+              value_type: int
+              unit: "{job}"
+        - sql: |
+            SELECT 'validation' AS job_type, 'pending' AS job_status,
+                   COALESCE(TIMESTAMPDIFF(SECOND, MIN(created_at_utc), UTC_TIMESTAMP()), 0) AS oldest_age_seconds
+            FROM emr_observability.validation_job_state
+            WHERE status = 'PENDING'
+            UNION ALL
+            SELECT 'validation', 'running',
+                   COALESCE(TIMESTAMPDIFF(SECOND, MIN(COALESCE(started_at_utc, created_at_utc)), UTC_TIMESTAMP()), 0)
+            FROM emr_observability.validation_job_state
+            WHERE status = 'RUNNING'
+            UNION ALL
+            SELECT 'certificate', 'pending',
+                   COALESCE(TIMESTAMPDIFF(SECOND, MIN(created_at_utc), UTC_TIMESTAMP()), 0)
+            FROM emr_observability.certificate_job_state
+            WHERE status = 'PENDING'
+            UNION ALL
+            SELECT 'certificate', 'running',
+                   COALESCE(TIMESTAMPDIFF(SECOND, MIN(COALESCE(started_at_utc, created_at_utc)), UTC_TIMESTAMP()), 0)
+            FROM emr_observability.certificate_job_state
+            WHERE status = 'RUNNING'
+            ORDER BY job_type, job_status
+          metrics:
+            - metric_name: emr.async_job.oldest_age
+              value_column: oldest_age_seconds
+              attribute_columns: [job_type, job_status]
+              data_type: gauge
+              value_type: int
+              unit: s
+        - sql: |
+            SELECT 'validation' AS job_type, 'done' AS job_status, COUNT(*) AS finished_count
+            FROM emr_observability.validation_job_state
+            WHERE status = 'DONE' AND completed_at_utc >= UTC_TIMESTAMP() - INTERVAL 5 MINUTE
+            UNION ALL
+            SELECT 'validation', 'failed', COUNT(*)
+            FROM emr_observability.validation_job_state
+            WHERE status = 'FAILED' AND completed_at_utc >= UTC_TIMESTAMP() - INTERVAL 5 MINUTE
+            UNION ALL
+            SELECT 'certificate', 'done', COUNT(*)
+            FROM emr_observability.certificate_job_state
+            WHERE status = 'DONE' AND completed_at_utc >= UTC_TIMESTAMP() - INTERVAL 5 MINUTE
+            UNION ALL
+            SELECT 'certificate', 'failed', COUNT(*)
+            FROM emr_observability.certificate_job_state
+            WHERE status = 'FAILED' AND completed_at_utc >= UTC_TIMESTAMP() - INTERVAL 5 MINUTE
+            ORDER BY job_type, job_status
+          metrics:
+            - metric_name: emr.async_job.finished_5m
+              value_column: finished_count
+              attribute_columns: [job_type, job_status]
+              data_type: gauge
+              value_type: int
+              unit: "{job}"
+
+  processors:
+    memory_limiter:
+      check_interval: 1s
+      limit_percentage: 80
+      spike_limit_percentage: 25
+    # resource_detection 은 넣지 않는다 - 이 파드가 뜬 system 노드의 host 가 클러스터
+    # 전체 지표에 붙어 버린다.
+    resource/cluster:
+      attributes:
+        - key: k8s.cluster.name
+          value: emr-platform-prod
+          action: upsert
+        - key: deployment.environment.name
+          value: prod
+          action: insert
+    batch:
+      timeout: 5s
+      send_batch_size: 1000
+      send_batch_max_size: 2000
+    # k8s_objects 는 객체 하나(Argo CD Application 의 status 등)를 로그 한 건으로 싣는다. 개수로만
+    # 2000 건을 묶으면 gateway 수신 한도(32MiB)를 넘을 수 있어 node 의 batch/logs 와 같게 자른다.
+    # 수출기 큐는 node 처럼 logs 전용으로 나누지 않는다. 이벤트 watch 와 5분 스냅숏뿐이라, 요청
+    # 500 개(3만여 건)면 초당 100 건 가까이 와도 retry 창(300s)을 버틴다.
+    batch/logs:
+      timeout: 5s
+      send_batch_size: 64
+      send_batch_max_size: 64
+
+  exporters:
+    otlp_grpc/gateway:
+      endpoint: otel-gateway.observability.svc.cluster.local:4317
+      tls:
+        insecure: true
+      sending_queue:
+        enabled: true
+        num_consumers: 2
+        queue_size: 500
+      retry_on_failure:
+        enabled: true
+        initial_interval: 5s
+        max_interval: 30s
+        max_elapsed_time: 300s
+
+  service:
+    telemetry:
+      logs:
+        encoding: json
+      metrics:
+        readers:
+          - pull:
+              exporter:
+                prometheus:
+                  host: ${env:MY_POD_IP}
+                  port: 8888
+    extensions:
+      - health_check
+    pipelines:
+      metrics:
+        receivers: [k8s_cluster, prometheus, sql_query]
+        processors: [memory_limiter, resource/cluster, batch]
+        exporters: [otlp_grpc/gateway]
+      logs:
+        receivers: [k8s_objects]
+        processors: [memory_limiter, resource/cluster, batch/logs]
+        exporters: [otlp_grpc/gateway]

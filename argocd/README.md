@@ -1,8 +1,10 @@
 # argocd/
 
-app-of-apps 의 몸통. Argo CD 가 `root` Application 을 통해 이 디렉터리 전체를
-스스로 발견해 관리한다(자기 자신 포함). Argo CD 자체는 **EKS Capability(AWS
-관리형)** 라 이 레포가 설치하지 않는다 — infra 레포 `eksctl/argocd-capability.yaml`.
+app-of-apps 의 몸통. Argo CD 가 `root` Application 을 통해 이 디렉터리 **바로 아래
+파일**을 스스로 발견해 관리한다(자기 자신 포함). 하위 디렉터리는 읽지 않으므로
+(`recurse` 기본값 false) `argocd/staged/` 는 배포되지 않는다 — 아래 "argocd/staged/" 절.
+Argo CD 자체는 **EKS Capability(AWS 관리형)** 라 이 레포가 설치하지 않는다 — infra 레포
+`eksctl/argocd-capability.yaml`.
 
 ## 왜 관리형인가
 
@@ -61,6 +63,21 @@ write 권한은 어디에도 없다 — Capability Role 은 `codeconnections:Use
 | -1 | `karpenter-resources` | EC2NodeClass·NodePool. 컨트롤러가 뜬 다음 |
 | 0 | `bitcomputer` | 애플리케이션 본체 |
 | (없음) | `root` | app-of-apps 자기 자신. wave 애노테이션이 없으면 0 취급이라 상관없다 — 이미 떠 있어야 나머지가 discover 된다 |
+| 1 | `observability-resources` | `argocd/staged/` 에 있어 아직 만들어지지 않는다. 켜는 법은 `argocd/staged/README.md` |
+| 2 | `otel-gateway` | `argocd/staged/` 에 있어 아직 만들어지지 않는다. 켜는 법은 `argocd/staged/README.md` |
+| 3 | `otel-node` | `argocd/staged/` 에 있어 아직 만들어지지 않는다. 켜는 법은 `argocd/staged/README.md` |
+| 3 | `otel-cluster` | `argocd/staged/` 에 있어 아직 만들어지지 않는다. 켜는 법은 `argocd/staged/README.md` |
+
+## argocd/staged/
+
+**root 는 이 디렉터리의 하위 디렉터리를 읽지 않는다.** `root-app.yaml` 에 directory
+설정이 없어 `recurse` 가 기본값 false 라, `argocd/` 바로 아래 파일만 Application 으로
+만든다. 그래서 전제가 갖춰지기 전의 Application 을 `argocd/staged/` 에 두고 main 에
+병합해도 배포되지 않는다.
+
+켜는 것은 `git mv argocd/staged/platform-<x>.yaml argocd/` 커밋 하나다(끄는 것은 그 반대).
+**root 에 `directory.recurse: true` 를 켜면 staged 에 있는 것까지 한꺼번에 배포된다.**
+순서와 전제는 `argocd/staged/README.md`.
 
 ## multi-source
 
@@ -98,3 +115,4 @@ Application 은 이 디렉터리 안의 다른 Application 뿐 아니라 **자�
   돈다). 실측해서 안 되면 적재 Job 을 훅이 아니라 이름에 sha 를 넣은 일반 Job
   으로 바꾼다.
 - Notifications 컨트롤러·CMP 없음. 둘 다 안 쓴다.
+- app-of-apps 에서 wave 가 자식 헬스를 기다리는지는 관리형의 Application 헬스 설정에 달렸고, 기다리지 않으면 wave 는 생성 순서일 뿐이다.

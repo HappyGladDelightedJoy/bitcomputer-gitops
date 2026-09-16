@@ -11,6 +11,21 @@ global:
   # 썼다 - prod 는 그 대가를 치를 필요가 없다.
   imagePullPolicy: IfNotPresent
 
+observability:
+  # 앱 파드에 OTel 환경변수를 넣는 전역 스위치. false 면 아무것도 넣지 않아 렌더가
+  # 이 절이 없을 때와 같다. 켜는 곳은 envs/prod/values.yaml 이다(차트 재발행 불필요).
+  #
+  # **켜기 전에 둘을 확인한다.** 1) envs/prod 의 spring-boot 태그 이미지에
+  # javaAgentPath 파일이 있다 - 없으면 JVM 이 기동하지 못해 롤링이 멈춘다.
+  # 2) platform-otel-node(DaemonSet)가 노드마다 hostPort otlpPort 를 열고 있다.
+  enabled: false
+  # OTEL_RESOURCE_ATTRIBUTES 의 deployment.environment. Datadog env 태그가 된다.
+  environment: prod
+  # 노드 Collector 의 OTLP gRPC hostPort(envs/prod/observability/node-values.yaml).
+  otlpPort: 4317
+  # emr 레포 apps/api Dockerfile 이 에이전트를 복사하는 경로. 바꾸면 두 곳을 같이 바꾼다.
+  javaAgentPath: /opt/otel/opentelemetry-javaagent.jar
+
 ai:
   # false 면 arangodb·xraygraph·flask-radiology·llm-gateway·prescription-api·
   # certificate-api·validation-agent·seed-xray 를 전부 끈다. spring-boot 와
@@ -250,6 +265,10 @@ seed:
 # 실제 sha-<커밋7> 태그로 이 값을 전부 덮어쓴다.
 apps:
   spring-boot:
+    # apps/api. Java agent(-javaagent)를 JAVA_TOOL_OPTIONS 로 붙인다.
+    observability:
+      enabled: true
+      runtime: java
     image:
       repository: emr/spring-boot
       tag: "unpinned"
@@ -315,6 +334,9 @@ apps:
 
   llm-gateway:
     ai: true
+    observability:
+      enabled: true
+      runtime: python
     image:
       repository: emr/llm-gateway
       tag: "unpinned"
@@ -341,6 +363,10 @@ apps:
 
   prescription-api:
     ai: true
+    # certificate-api 와 같은 이미지지만 서비스 이름은 Deployment 이름으로 나눈다.
+    observability:
+      enabled: true
+      runtime: python
     # **certificate-api 와 같은 이미지다.** command 만 다르다 - 나누면 한쪽이
     # 조용히 낡는다(README 참고).
     image:
@@ -367,6 +393,9 @@ apps:
 
   certificate-api:
     ai: true
+    observability:
+      enabled: true
+      runtime: python
     image:
       repository: emr/prescription
       tag: "unpinned"
@@ -398,6 +427,9 @@ apps:
 
   validation-agent:
     ai: true
+    observability:
+      enabled: true
+      runtime: python
     # MQ 컨슈머다. HTTP 는 헬스체크용으로만 있다.
     image:
       repository: emr/validation-agent
@@ -422,6 +454,9 @@ apps:
 
   xraygraph:
     ai: true
+    observability:
+      enabled: true
+      runtime: python
     image:
       repository: emr/xraygraph
       tag: "unpinned"

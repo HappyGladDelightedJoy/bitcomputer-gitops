@@ -4,7 +4,13 @@ seed-xray Job 이 xraygraph Deployment 와 같은 모델 로더(initContainers)�
 스토리지(volumes/volumeMounts) 를 쓰는지, 그리고 그 값이나 seed 결과를 바꾸는
 ConfigMap 키가 바뀌면 Job 이름이 바뀌어 새 Job 이 만들어지는지를 본다
 (charts/bitcomputer/templates/seed-jobs.yaml 참고).
+
+observability 스위치가 계측 대상 앱 컨테이너 env 에만 OTel 변수를 정해진 순서로
+넣는지, 끄면 모든 Deployment 컨테이너 env 가 values 의 apps.<name>.env 그대로인지도
+본다(charts/bitcomputer/templates/_observability.tpl 참고). origin/main 렌더와의 바이트
+비교는 여기서 하지 않는다.
 """
+import copy
 import os
 from pathlib import Path
 import subprocess
@@ -150,6 +156,225 @@ class SeedXrayJobNameHash(unittest.TestCase):
         name = self._seed_job_name(changed)
         self.assertLessEqual(len(name), 63, name)
         self.assertRegex(name, r"-[0-9a-f]{8}$", name)
+
+
+JAVA_AGENT = "-javaagent:/opt/otel/opentelemetry-javaagent.jar"
+# 앱 → runtime. 여기 없는 Deployment(frontend·flask-radiology·arangodb)는 계측하지 않는다.
+INSTRUMENTED = {
+    "spring-boot": "java",
+    "llm-gateway": "python",
+    "prescription-api": "python",
+    "certificate-api": "python",
+    "validation-agent": "python",
+    "xraygraph": "python",
+}
+OTEL_NAMES = {"HOST_IP", "POD_IP", "OTEL_SERVICE_NAME", "OTEL_EXPORTER_OTLP_ENDPOINT",
+              "OTEL_EXPORTER_OTLP_PROTOCOL", "OTEL_RESOURCE_ATTRIBUTES", "OTEL_LOGS_EXPORTER",
+              "OTEL_PYTHON_LOG_CORRELATION", "JAVA_TOOL_OPTIONS",
+              "LOGGING_STRUCTURED_FORMAT_CONSOLE", "SPRING_JPA_SHOW_SQL"}
+
+
+def deployment(docs, name):
+    # resource() 는 접두 매칭이라 이름이 겹치는 앱을 가를 수 없다 - 여기서는 정확히 맞춘다.
+    return next(doc for doc in docs if doc["kind"] == "Deployment" and doc["metadata"]["name"] == name)
+
+
+def container_env(docs, name):
+    return deployment(docs, name)["spec"]["template"]["spec"]["containers"][0].get("env") or []
+
+
+def env_map(docs, name):
+    return {e["name"]: e for e in container_env(docs, name)}
+
+
+def render_with(values, *overrides):
+    with tempfile.TemporaryDirectory() as directory:
+        override = Path(directory) / "override.yaml"
+        override.write_text(yaml.safe_dump(values), encoding="utf-8")
+        return render("-f", str(override), *overrides)
+
+
+def merged_values(*files):
+    """helm 과 같은 규칙으로 values 파일을 겹친다 - 맵은 합치고, 리스트·스칼라는 바꾸고, null 은 지운다."""
+    def merge(base, override):
+        for key, value in override.items():
+            if value is None:
+                base.pop(key, None)
+            elif isinstance(value, dict) and isinstance(base.get(key), dict):
+                merge(base[key], value)
+            else:
+                base[key] = copy.deepcopy(value)
+        return base
+
+    result = {}
+    for relative in files:
+        merge(result, yaml.safe_load((ROOT / relative).read_text(encoding="utf-8")) or {})
+    return result
+
+
+class AppObservabilityEnv(unittest.TestCase):
+    """observability 스위치가 앱 컨테이너 env 에 OTel 변수를 넣고, 끄면 아무것도 바꾸지 않는다."""
+
+    @classmethod
+    def setUpClass(cls):
+        # 끈 상태를 envs/prod 값에 기대지 않는다 - envs/prod 에서 스위치를 켜는 PR 에서도 같은 테스트가 돈다.
+        cls.off = render("--set", "observability.enabled=false")
+        cls.on = render("--set", "observability.enabled=true")
+        prod = yaml.safe_load((ROOT / "envs/prod/values.yaml").read_text(encoding="utf-8"))
+        cls.tags = {name: app["image"]["tag"] for name, app in prod["apps"].items()}
+
+    def test_disabled_injects_nothing(self):
+        for doc in self.off:
+            if doc["kind"] != "Deployment":
+                continue
+            names = {e["name"] for e in doc["spec"]["template"]["spec"]["containers"][0].get("env") or []}
+            self.assertFalse(names & OTEL_NAMES, doc["metadata"]["name"])
+        self.assertEqual(container_env(self.off, "certificate-api"),
+                         [{"name": "CERTIFICATE_RABBITMQ_ENABLED", "value": "true"}])
+
+    def test_disabled_app_env_is_exactly_values(self):
+        # 끄면 헬퍼가 apps.<name>.env 를 그대로 돌려줘야 스위치가 없던 차트와 렌더가 같다(병합해도
+        # 파드가 재기동하지 않는다). 헬퍼가 손대는 곳은 컨테이너 env 뿐이라 거기를 values 와 대조한다.
+        apps = merged_values("charts/bitcomputer/values.yaml", "envs/prod/values.yaml")["apps"]
+        checked = set()
+        for doc in self.off:
+            name = doc["metadata"]["name"]
+            if doc["kind"] != "Deployment" or name not in apps:
+                continue   # arangodb 는 apps 가 아니라 arangodb.yaml 이 env 를 직접 쓴다
+            container = doc["spec"]["template"]["spec"]["containers"][0]
+            expected = apps[name].get("env")
+            if expected:
+                self.assertEqual(container.get("env"), expected, name)
+            else:
+                self.assertNotIn("env", container, name)
+            checked.add(name)
+        self.assertLessEqual(set(INSTRUMENTED), checked)
+
+    def test_enabling_changes_only_container_env(self):
+        # 켜도 env 말고는(이미지·프로브·checksum/config 등) 그대로여야 한다.
+        for name in INSTRUMENTED:
+            # setUpClass 의 렌더를 다른 테스트가 같이 쓴다 - 복사본에서 env 를 뺀다.
+            before = copy.deepcopy(deployment(self.off, name))
+            after = copy.deepcopy(deployment(self.on, name))
+            for doc in (before, after):
+                doc["spec"]["template"]["spec"]["containers"][0].pop("env", None)
+            self.assertEqual(before, after, name)
+        others = [(d["kind"], d["metadata"]["name"]) for d in self.off
+                  if not (d["kind"] == "Deployment" and d["metadata"]["name"] in INSTRUMENTED)]
+        for kind, name in others:
+            self.assertEqual(
+                next(d for d in self.off if d["kind"] == kind and d["metadata"]["name"] == name),
+                next(d for d in self.on if d["kind"] == kind and d["metadata"]["name"] == name),
+                f"{kind}/{name}")
+
+    def test_host_ip_comes_first_and_endpoint_uses_it(self):
+        for name in INSTRUMENTED:
+            env = container_env(self.on, name)
+            self.assertEqual(env[0], {"name": "HOST_IP", "valueFrom": {
+                "fieldRef": {"apiVersion": "v1", "fieldPath": "status.hostIP"}}}, name)
+            # OTEL_RESOURCE_ATTRIBUTES 의 $(POD_IP) 가 펼쳐지려면 이것도 앞에 있어야 한다.
+            self.assertEqual(env[1], {"name": "POD_IP", "valueFrom": {
+                "fieldRef": {"apiVersion": "v1", "fieldPath": "status.podIP"}}}, name)
+            values = env_map(self.on, name)
+            self.assertEqual(values["OTEL_EXPORTER_OTLP_ENDPOINT"]["value"], "http://$(HOST_IP):4317")
+            self.assertEqual(values["OTEL_EXPORTER_OTLP_PROTOCOL"]["value"], "grpc")
+            self.assertEqual(values["OTEL_LOGS_EXPORTER"]["value"], "none")
+
+    def test_service_name_and_version_follow_deployment_and_tag(self):
+        for name in INSTRUMENTED:
+            values = env_map(self.on, name)
+            self.assertEqual(values["OTEL_SERVICE_NAME"]["value"], name)
+            self.assertEqual(values["OTEL_RESOURCE_ATTRIBUTES"]["value"],
+                             f"deployment.environment=prod,service.version={self.tags[name]},k8s.pod.ip=$(POD_IP)")
+
+    def test_java_tool_options_only_on_java_runtime(self):
+        for name, runtime in INSTRUMENTED.items():
+            values = env_map(self.on, name)
+            if runtime == "java":
+                self.assertEqual(values["JAVA_TOOL_OPTIONS"]["value"], JAVA_AGENT)
+                self.assertNotIn("OTEL_PYTHON_LOG_CORRELATION", values)
+                # 스위치를 켜면 JSON 로그도 켜진다는 뜻을 python 과 맞춘다.
+                self.assertEqual(values["LOGGING_STRUCTURED_FORMAT_CONSOLE"]["value"], "logstash")
+                self.assertEqual(values["SPRING_JPA_SHOW_SQL"]["value"], "false")
+            else:
+                self.assertNotIn("JAVA_TOOL_OPTIONS", values, name)
+                self.assertEqual(values["OTEL_PYTHON_LOG_CORRELATION"]["value"], "true")
+                self.assertNotIn("LOGGING_STRUCTURED_FORMAT_CONSOLE", values, name)
+                self.assertNotIn("SPRING_JPA_SHOW_SQL", values, name)
+
+    def test_uninstrumented_apps_are_untouched(self):
+        for name in ("frontend", "flask-radiology", "arangodb"):
+            self.assertEqual(container_env(self.on, name), container_env(self.off, name), name)
+
+    def test_existing_env_is_kept_after_otel_vars(self):
+        env = container_env(self.on, "certificate-api")
+        self.assertEqual(env[-1], {"name": "CERTIFICATE_RABBITMQ_ENABLED", "value": "true"})
+        names = [e["name"] for e in env]
+        self.assertEqual(len(names), len(set(names)))
+
+    def test_existing_java_tool_options_in_app_env_are_merged(self):
+        docs = render_with({"apps": {"spring-boot": {"env": [
+            {"name": "JAVA_TOOL_OPTIONS", "value": "-XX:MaxRAMPercentage=75"},
+            {"name": "FOO", "value": "bar"}]}}}, "--set", "observability.enabled=true")
+        env = container_env(docs, "spring-boot")
+        options = [e for e in env if e["name"] == "JAVA_TOOL_OPTIONS"]
+        self.assertEqual(options, [{"name": "JAVA_TOOL_OPTIONS",
+                                    "value": f"{JAVA_AGENT} -XX:MaxRAMPercentage=75"}])
+        self.assertEqual(env[-2:], [options[0], {"name": "FOO", "value": "bar"}])
+
+    def test_app_env_java_tool_options_stay_in_place(self):
+        # 앞에 둔 FOO 를 $(FOO) 로 참조한다. 끌어올리면 kubelet 이 펼치지 못해 글자 그대로 남는다.
+        values = {"apps": {"spring-boot": {"env": [
+            {"name": "FOO", "value": "a"},
+            {"name": "JAVA_TOOL_OPTIONS", "value": "-Dfoo=$(FOO)"}]}}}
+        env = container_env(render_with(values, "--set", "observability.enabled=true"), "spring-boot")
+        self.assertEqual(env[-2:], [{"name": "FOO", "value": "a"},
+                                    {"name": "JAVA_TOOL_OPTIONS", "value": f"{JAVA_AGENT} -Dfoo=$(FOO)"}])
+        self.assertEqual([e["name"] for e in env].count("JAVA_TOOL_OPTIONS"), 1)
+
+    def test_existing_java_tool_options_in_config_are_merged(self):
+        # env 는 envFrom(ConfigMap)을 덮는다 - 합치지 않으면 ConfigMap 의 옵션이 사라진다.
+        docs = render("--set", "observability.enabled=true",
+                      "--set-string", "config.JAVA_TOOL_OPTIONS=-Xss1m")
+        self.assertEqual(env_map(docs, "spring-boot")["JAVA_TOOL_OPTIONS"]["value"], f"{JAVA_AGENT} -Xss1m")
+        # 앱 env 에 없으면 OTel 묶음의 8번째 자리에 들어간다.
+        self.assertEqual(container_env(docs, "spring-boot")[7]["name"], "JAVA_TOOL_OPTIONS")
+
+    def test_config_java_tool_options_keep_literal_dollar(self):
+        # ConfigMap(envFrom) 값은 kubelet 이 펼치지 않는다. env value 로 옮길 때 $ 를 $$ 로 바꿔야 뜻이 같다.
+        docs = render_with({"config": {"JAVA_TOOL_OPTIONS": "-Dx=$$ -Dy=$(TZ)"}}, "--set", "observability.enabled=true")
+        self.assertEqual(env_map(docs, "spring-boot")["JAVA_TOOL_OPTIONS"]["value"],
+                         f"{JAVA_AGENT} -Dx=$$$$ -Dy=$$(TZ)")
+
+    def test_java_tool_options_from_value_from_fails(self):
+        with self.assertRaises(AssertionError) as ctx:
+            render_with({"apps": {"spring-boot": {"env": [{"name": "JAVA_TOOL_OPTIONS", "valueFrom": {
+                "configMapKeyRef": {"name": "x", "key": "y"}}}]}}}, "--set", "observability.enabled=true")
+        self.assertIn("valueFrom", str(ctx.exception))
+
+    def test_per_app_switch_and_service_name_override(self):
+        docs = render("--set", "observability.enabled=true",
+                      "--set", "apps.xraygraph.observability.enabled=false",
+                      "--set-string", "apps.spring-boot.observability.serviceName=emr-api")
+        self.assertEqual(container_env(docs, "xraygraph"), container_env(self.off, "xraygraph"))
+        self.assertEqual(env_map(docs, "spring-boot")["OTEL_SERVICE_NAME"]["value"], "emr-api")
+
+    def test_reserved_name_in_app_env_fails(self):
+        with self.assertRaises(AssertionError) as ctx:
+            render_with({"apps": {"spring-boot": {"env": [{"name": "OTEL_SERVICE_NAME", "value": "x"}]}}},
+                        "--set", "observability.enabled=true")
+        self.assertIn("OTEL_SERVICE_NAME", str(ctx.exception))
+        # java 전용으로 넣는 이름도 예약이다 - 조용히 둘이 되지 않게 막는다.
+        with self.subTest(name="SPRING_JPA_SHOW_SQL"):
+            with self.assertRaises(AssertionError) as ctx:
+                render_with({"apps": {"spring-boot": {"env": [{"name": "SPRING_JPA_SHOW_SQL", "value": "true"}]}}},
+                            "--set", "observability.enabled=true")
+            self.assertIn("SPRING_JPA_SHOW_SQL", str(ctx.exception))
+
+    def test_enabled_app_without_runtime_fails(self):
+        with self.assertRaises(AssertionError) as ctx:
+            render("--set", "observability.enabled=true", "--set", "apps.frontend.observability.enabled=true")
+        self.assertIn("runtime", str(ctx.exception))
 
 
 if __name__ == "__main__":

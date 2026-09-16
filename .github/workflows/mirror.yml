@@ -86,7 +86,9 @@ jobs:
               emr/mirror/aws-load-balancer-controller \
               emr/mirror/external-secrets \
               emr/mirror/karpenter/controller \
-              emr/mirror/karpenter/karpenter; do
+              emr/mirror/karpenter/karpenter \
+              emr/mirror/opentelemetry-collector \
+              emr/mirror/otel-collector-contrib; do
               tags="$(aws ecr describe-images --region "$AWS_REGION" --repository-name "$repository" \
                 --query 'sort_by(imageDetails,&imagePushedAt)[].imageTags[]' --output text | tr '\t' ' ')"
               echo "| \`${repository}\` | ${tags:-(없음)} |"

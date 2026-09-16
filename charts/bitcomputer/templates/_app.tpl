@@ -103,9 +103,11 @@ spec:
                 name: bitcomputer-config
             - secretRef:
                 name: bitcomputer-secrets
-          {{- if $app.env }}
+          {{- /* OTel 주입과 JAVA_TOOL_OPTIONS 병합은 _observability.tpl 참고 */}}
+          {{- $env := include "bitcomputer.appEnv" (dict "name" $name "app" $app "root" $root) }}
+          {{- if $env }}
           env:
-            {{- toYaml $app.env | nindent 12 }}
+            {{- $env | nindent 12 }}
           {{- end }}
           {{- with $app.probes }}
           {{- if .startup }}
