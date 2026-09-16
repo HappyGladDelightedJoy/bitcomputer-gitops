@@ -4,7 +4,7 @@
 #   kubelet     노드·파드·컨테이너 CPU·메모리 (kubelet_stats)
 #   파드 로그    /var/log/pods 의 stdout (file_log, 오프셋은 노드 디스크에 남긴다)
 #
-# argocd/staged/platform-otel-node.yaml 이 이 파일을 읽는다.
+# argocd/platform-otel-node.yaml 이 이 파일을 읽는다.
 
 mode: daemonset
 # DaemonSet 이름은 "<이것>-agent" 가 된다. 아래 file_log exclude 경로가 그 이름에 기댄다.
@@ -156,6 +156,26 @@ alternateConfig:
       check_interval: 1s
       limit_percentage: 80
       spike_limit_percentage: 25
+    # EMR stdout에는 환자/진료 ID·URL·예외 원문이 남아 있다. node를 켜더라도
+    # 원문은 내보내지 않는다. JSON 파싱 후 body와 복사된 message/stack/failureDetail을
+    # 함께 제거하고, 코드로 생성하는 감사 필드·LLM 통계만 logger별로 허용한다.
+    # 일반 앱 로그는 severity·logger·error.type·trace/span ID·Pod 정보만 남는다.
+    # namespace 판별 실패도 같은 정책. 다른 namespace의 운영 로그는 유지한다.
+    # 파싱/변환 실패 시 원문이 통과하지 않도록 propagate를 명시한다.
+    transform/emr_logs:
+      error_mode: propagate
+      log_statements:
+        - context: log
+          conditions:
+            - resource.attributes["k8s.namespace.name"] == "bitcomputer"
+            - resource.attributes["k8s.namespace.name"] == nil
+            - resource.attributes["k8s.namespace.name"] == ""
+          statements:
+            - keep_keys(attributes, ["logger_name", "logger", "level", "error.type"]) where attributes["logger_name"] != "emr.audit" and attributes["logger"] != "llm-gateway"
+            - keep_keys(attributes, ["logger_name", "level", "event_type", "action", "outcome", "reason_code", "actor_role", "correlation_id", "job_id"]) where attributes["logger_name"] == "emr.audit"
+            - keep_keys(attributes, ["logger", "level", "error.type", "provider", "providerConfigured", "model", "caller", "outcome", "attempts", "upstreamStatus", "inputTokens", "outputTokens", "latencyMs", "estimatedCostUsd"]) where attributes["logger"] == "llm-gateway"
+            - set(body, "EMR log - structured fields only")
+            - set(attributes["observability.body_redacted"], true)
     k8s_attributes:
       auth_type: serviceAccount
       passthrough: false
@@ -275,5 +295,5 @@ alternateConfig:
         exporters: [otlp_grpc/gateway]
       logs:
         receivers: [otlp, file_log]
-        processors: [memory_limiter, k8s_attributes, resource_detection, resource/cluster, batch/logs]
+        processors: [memory_limiter, k8s_attributes, transform/emr_logs, resource_detection, resource/cluster, batch/logs]
         exporters: [otlp_grpc/gateway-logs]

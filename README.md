@@ -81,7 +81,7 @@ README.md                     이 파일
    → kubectl apply bootstrap/{cluster-in-cluster,appproject-default,root-app}.yaml
 8  차트 버전을 올린 PR 이 병합되면 CI 가 chart-v* 태그를 만들고 ECR 에 발행한다
 9  ALB 생김 → infra apply enable_cloudfront=true alb_arn=…
-10 관측  infra 00-bootstrap apply → mirror 워크플로 → enable_datadog_privatelink·enable_observability_pipeline → 시크릿 값 → emr create-reader.sql → git mv argocd/staged/*(resources·gateway, 다음 PR node·cluster) → envs/prod observability.enabled
+10 관측  infra 00-bootstrap apply → mirror 워크플로 → enable_datadog_privatelink·enable_observability_pipeline → 시크릿 값 → emr create-reader.sql → Collector·앱 수신 확인(docs/observability-activation.md)
 ```
 
 **6번이 이 레포와 infra 레포의 접점이다.** `envs/prod/values.yaml` 의 각 키
@@ -228,15 +228,15 @@ env 는 이 순서로 들어간다.
 python 과 맞추려고 Spring Boot 구조화 로그(`LOGGING_STRUCTURED_FORMAT_CONSOLE=logstash`)를
 켜고, 여러 줄로 찍혀 JSON 줄을 깨는 show-sql 을 끈다(`SPRING_JPA_SHOW_SQL=false`).
 
-켜는 순서:
+현재 prod는 `observability.enabled: true`이며 #39의 `sha-d6ba3ad` 이미지에 계측 코드가
+포함돼 있다. Collector Application 네 개도 `argocd/` 활성 경로에 있다. 앱 환경변수
+변경으로 위 여섯 Deployment가 롤링하며, Argo CD는 values를 git main에서 읽으므로
+차트 버전은 올리지 않는다. 기본 차트·DR의 스위치는 false다.
 
-```
-1  -javaagent jar 와 Python SDK 가 든 emr 이미지 태그가 envs/prod/values.yaml 에 반영됐다
-2  platform-otel-node 가 Healthy 다 (노드마다 hostPort 4317)
-3  envs/prod/values.yaml 에 observability: {enabled: true} 를 넣는 PR → 병합되면 계측 대상
-   Deployment(위 표 6개)만 env 가 바뀌어 롤링한다. 스위치가 든 차트(0.4.0 이상)가 이미 떠 있고
-   Argo CD 가 값은 git main 에서 읽으므로 차트 버전은 올리지 않는다
-```
+새 환경에서는 미러 이미지·차트, PrivateLink·시크릿·DB 읽기 계정을 먼저 준비한다.
+Node와 앱이 함께 동기화될 때 초기 신호가 유실될 수 있으므로 Collector와 앱의
+Ready 상태를 확인한 뒤 업무 검증을 시작한다. EMR 로그는 원문 대신 승인된 구조화
+필드만 전송한다. [수신 확인·로그 제한·롤백 절차](docs/observability-activation.md)를 따른다.
 
 이 PR 도 chart CI 를 그대로 통과한다. `tests/test_chart.py` 는 끈 렌더를
 `--set observability.enabled=false` 로 따로 만들고, 켠 렌더는 `--set observability.enabled=true`

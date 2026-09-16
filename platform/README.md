@@ -30,7 +30,8 @@ observability/           Namespace · ExternalSecret(datadog-api-key · otel-db-
 | otel-node | 같음 | 노드별 OTLP hostPort·kubelet·파드 로그 |
 | otel-cluster | 같음 | k8s_cluster·k8s_objects·prometheus·sql_query |
 
-observability-resources·otel-gateway·otel-node·otel-cluster 넷 다 `argocd/staged/` 에 있어 아직 켜지 않았다.
+observability-resources·otel-gateway·otel-node·otel-cluster 넷 모두 `argocd/` 활성 경로에 있다.
+실제 수신 확인과 로그 제한·롤백은 `docs/observability-activation.md`를 따른다.
 
 ## 사람이 채워야 하는 값
 

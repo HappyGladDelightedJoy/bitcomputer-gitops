@@ -5,30 +5,17 @@
 소스의 `recurse` 기본값이 false 라 하위 디렉터리는 보지 않는다. 그래서 병합해도
 배포되지 않는다.
 
-전제가 갖춰지기 전에 main 에 올려 두어야 하는 Application 을 둔다. 지금은 관측
-스택(OTel Collector) 넷이다.
+전제가 갖춰지기 전에 main에 올려 두어야 하는 Application을 둔다. 현재 관측
+Application 네 개는 모두 `argocd/`로 이동했으며 이 경로에 보류된 Application은 없다.
 
-| 파일 | Application | wave | 켜기 전 전제 |
-|---|---|---|---|
-| `platform-observability-resources.yaml` | `observability-resources` | 1 | Secrets Manager `emr-platform/prod/datadog`·`emr-platform/prod/observability-db` 에 값 |
-| `platform-otel-gateway.yaml` | `otel-gateway` | 2 | 미러 `emr/mirror/otel-collector-contrib`·`emr/mirror/opentelemetry-collector`, infra `enable_datadog_privatelink=true` |
-| `platform-otel-node.yaml` | `otel-node` | 3 | gateway 가 Healthy |
-| `platform-otel-cluster.yaml` | `otel-cluster` | 3 | gateway 가 Healthy, emr `scripts/observability/create-reader.sql` 적용 |
+`git mv argocd/staged/platform-<x>.yaml argocd/`로 활성화한다. 반대로 이 경로로
+되돌리면 root가 Application을 prune하고, resource finalizer가 있으면 그 자원도
+삭제한다. 파일 이동은 단순한 문서 정리가 아니다. namespace `observability`는
+`Delete=false`라 남는다.
 
-## 켜는 법
-
-```bash
-git mv argocd/staged/platform-observability-resources.yaml argocd/
-git mv argocd/staged/platform-otel-gateway.yaml argocd/
-# gateway 가 Healthy 가 된 것을 보고 다음 PR 에서
-git mv argocd/staged/platform-otel-node.yaml argocd/
-git mv argocd/staged/platform-otel-cluster.yaml argocd/
-```
-
-옮긴 뒤에도 `scripts/check-mirror-versions.sh` 는 두 위치를 다 찾으므로 고칠 것이 없다.
-끄는 것은 반대로 `argocd/staged/` 로 되돌리는 커밋 하나다 - root 가 Application 을
-prune 하고, 네 Application 에 붙인 `resources-finalizer.argocd.argoproj.io` 가 그 자원까지
-지운다. namespace `observability` 는 `Delete=false` 라 남는다.
+Node를 끌 때는 앱 계측을 먼저 끄고 롤아웃을 확인한다.
+[관측 수집 확인·롤백 절차](../../docs/observability-activation.md)를 따른다.
+`scripts/check-mirror-versions.sh`는 활성 경로와 staged 경로를 모두 확인한다.
 
 ## 주의
 

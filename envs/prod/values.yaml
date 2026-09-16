@@ -1,11 +1,16 @@
 # ArgoCD 의 bitcomputer Application(multi-source) 이 차트 values 위에 이 파일을
 # ref 로 겹쳐 읽는다(설계 문서 2.3 절, envs/prod/values.yaml 행). helm 기본값은
-# charts/bitcomputer/values.yaml 이 갖고, 여기는 **테라폼 output 값과 이미지
-# 태그만** 담는다 - 그 둘은 이 레포 밖(테라폼 apply, 이미지 빌드)에서 정해지고
-# 자주 바뀌어서다.
+# charts/bitcomputer/values.yaml 이 갖고, 여기는 테라폼 output 값·이미지 태그와
+# prod에서 활성화할 기능을 담는다.
 #
 # 2026-09-07 prod 1·2차 apply 출력과 앱 main(b16471d3) 이미지 태그로 채웠다.
 # 값이 바뀌면 `terraform -chdir=environments/prod output` 으로 다시 맞춘다.
+
+observability:
+  # #39의 sha-d6ba3ad 이미지에는 Java agent/Python SDK가 들어 있다.
+  # argocd/platform-otel-node.yaml과 함께 적용한다. 확인·롤백 절차는
+  # docs/observability-activation.md. 앱 로그는 SDK 대신 file_log로 수집한다.
+  enabled: true
 
 config:
   # 테라폼 output rds_address
