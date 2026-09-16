@@ -21,7 +21,7 @@ config:
   # 쉼표로 여러 개를 준다(SecurityConfig 가 "\s*,\s*" 로 자른다). 와일드카드
   # 서브도메인은 못 쓴다 - setAllowedOrigins 는 정확히 일치만 본다. 새 서브도메인을
   # 쓰려면 여기에 그 호스트를 그대로 적는다.
-  CORS_ALLOWED_ORIGINS: "https://d3oap1krk871cm.cloudfront.net,https://www.bespin-global.cloud"
+  CORS_ALLOWED_ORIGINS: "https://d3kplsjs3dpq14.cloudfront.net,https://www.bespin-global.cloud"
 
 externalSecrets:
   rds:
