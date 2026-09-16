@@ -34,12 +34,14 @@ def attributes(values):
             return {"intValue": str(item)}
         if isinstance(item, float):
             return {"doubleValue": item}
+        if isinstance(item, dict):
+            return {"kvlistValue": {"values": attributes(item)}}
         return {"stringValue": item}
     return [{"key": key, "value": value(item)} for key, item in values.items()]
 
 
-def fixture(namespace, fields, body=RAW):
-    resource = {"service.name": "spring-boot"}
+def fixture(namespace, fields, body=RAW, container="spring-boot"):
+    resource = {"service.name": "spring-boot", "k8s.container.name": container}
     if namespace is not None:
         resource["k8s.namespace.name"] = namespace
     return {
@@ -94,6 +96,20 @@ class LogProjection(unittest.TestCase):
             fixture("bitcomputer", {"logger_name": "application", "error.type": "IOException",
                     "action": RAW, "job_id": RAW, "outcome": RAW, "message": RAW}),
             fixture("bitcomputer", {}, RAW + "\nSELECT * FROM patient\nexception: " + RAW),
+            fixture("bitcomputer", {"logger_name": "application.sql", "message": RAW, "stack_trace": RAW,
+                    "diagnostic": {"schema": "emr.diagnostic.v1", "code": "DB_CONSTRAINT",
+                        "sql_state": "23000", "sql_error_code": 1062, "stage": "save", "dependency": "rds",
+                        "error_type": "java.sql.SQLException", "code_file": "Repository.java", "code_line": 42,
+                        "stack": "java.sql.SQLException\n\tat com.example.Repository.save(Repository.java:42)\n",
+                        "exception_message": RAW, "request_body": RAW}}),
+            fixture("bitcomputer", {"logger": "certificate_api.rabbit", "diagnostic": {
+                    "schema": "emr.diagnostic.v1", "code": "JOB_FAILED", "stage": "run", "dependency": "mq",
+                    "job_id": "32443676-5a17-4a42-9a4f-559ceba972d3", "attempt": 2, "retry_count": 0,
+                    "error_type": "ConnectionError", "code_file": "certificate_worker.py", "code_line": 155,
+                    "stack": 'Traceback (most recent call last):\n  File "certificate_worker.py", line 130, in _work\nConnectionError',
+                    "exception_message": RAW}}, container="certificate-api"),
+            fixture("bitcomputer", {"diagnostic": {"schema": "emr.diagnostic.v1", "code": "EXCEPTION", "stack": RAW}},
+                    container="frontend"),
             fixture(None, {"message": RAW}),
             fixture("kube-system", {"component": "controller"}, "infrastructure diagnostic"),
         ]
@@ -168,6 +184,19 @@ class LogProjection(unittest.TestCase):
                     general = next(fields for fields in fieldsets if fields.get("logger_name") == "application")
                     self.assertEqual(general["error.type"], "IOException")
                     self.assertNotIn("action", general)
+                    sql = next(fields for fields in fieldsets if fields.get("logger_name") == "application.sql")
+                    self.assertEqual(sql["error.kind"], "java.sql.SQLException")
+                    self.assertIn("Repository.java:42", sql["error.stack"])
+                    self.assertEqual(sql["error.message"], "EMR - DB_CONSTRAINT")
+                    # OTLP nested map도 실제 값으로 확인한다.
+                    detail = {a["key"]: next(iter(a["value"].values())) for a in sql["diagnostic"]["values"]}
+                    self.assertEqual(detail["sql_state"], "23000")
+                    self.assertEqual(str(detail["sql_error_code"]), "1062")
+                    self.assertEqual(detail["stage"], "save")
+                    job = next(fields for fields in fieldsets if fields.get("logger") == "certificate_api.rabbit")
+                    detail = {a["key"]: next(iter(a["value"].values())) for a in job["diagnostic"]["values"]}
+                    self.assertEqual(str(detail["retry_count"]), "0")
+                    self.assertEqual(detail["job_id"], "32443676-5a17-4a42-9a4f-559ceba972d3")
                     for record in actual:
                         self.assertEqual(record["traceId"].lower(), TRACE)
                         self.assertEqual(record["spanId"].lower(), SPAN)
