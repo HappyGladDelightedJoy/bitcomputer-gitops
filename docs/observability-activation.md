@@ -26,13 +26,27 @@ Node의 `transform/emr_logs`가 `bitcomputer` namespace와 namespace를 판별�
 |---|---|---|
 | `emr.audit` | event_type, action, outcome, reason_code, actor_role, correlation_id, job_id, logger/level | 원문 message, 환자·진료 식별자, stack_trace 등 나머지 속성 |
 | `llm-gateway` | provider/model/caller, outcome, attempts, upstreamStatus, 토큰 수·지연·비용, logger/level/error.type | failureDetail, message 등 나머지 속성 |
+| 진단 계약 v1을 만드는 계측 앱 | `diagnostic`: 고정 오류 코드, SQL 상태/번호, 안전한 스택/코드 위치, 단계·UUID job·시도 횟수 | 원문 요청·응답·예외 메시지·소스 줄·절대 경로 |
 | 그 외 앱 로그 | logger_name/logger, level, error.type | 원문 요청·응답·스택과 나머지 속성 |
 
-본문은 `EMR log - structured fields only`로 치환하고
+본문은 진단 계약이 있으면 `EMR - <고정 오류 코드>`, 없으면 `EMR log - structured fields only`로 치환하고
 `observability.body_redacted=true`를 남긴다. 파싱된 OTLP Trace ID·Span ID와
-Kubernetes 리소스 정보는 유지한다. 따라서 Trace와 로그를 연결할 수 있지만,
-기존 일반 Worker 로그의 메시지 속 job_id·상세 오류 문장은 조회할 수 없다.
-작업 조사는 구조화된 감사 로그와 작업 Trace를 사용한다.
+Kubernetes 리소스 정보는 유지한다. 안전한 스택은 Datadog `error.stack`, 예외 타입은
+`error.kind`에 기록하고, `error_type`이 있는 예외 로그에 한해 고정 오류 코드를
+`error.message`에도 기록한다. 일반 Worker 원문 대신
+`diagnostic.job_id`, `stage`, `attempt`, `retry_count`로 조사한다.
+
+계약 객체는 `bitcomputer`의 spring-boot·prescription-api·certificate-api·validation-agent·
+llm-gateway·xraygraph 컨테이너만 허용한다. schema와 등록된 code를 확인하고 객체 안의
+필드도 allowlist로 제한한다. 임의 문자열의 개인정보를 알아서 판별하지 않으므로 EMR이
+메시지/locals/소스 줄 없이 직접 구성하는 계약을 유지해야 한다. frontend·flask-radiology·
+ArangoDB 및 구형 앱의 구조화되지 않은 원문은 계속 차단한다.
+
+**배포 순서:** 이 Collector 설정을 먼저 반영하고, EMR의 safe diagnostic 변경으로 만든
+이미지를 기존 이미지 태그 갱신 PR 절차로 반영한다. 어느 순서에서도 원문 차단은 유지되지만
+양쪽이 적용돼야 새 진단 필드가 보인다. 이 PR 자체는 이미지 태그를 바꾸지 않는다.
+Datadog에서 `@diagnostic.code:DB_CONSTRAINT`, `@diagnostic.job_id:<UUID>`로 조회하고
+같은 Trace와 연결되는지 합성 환자로 확인한다. Gateway의 원문 예외/URL 제거는 유지한다.
 
 이것은 승인한 필드만 내보내는 정책이며 임의의 개인정보를 찾아내는 탐지기는 아니다.
 승인 필드에 자유 텍스트를 넣지 않는 앱 계약을 유지해야 한다. 상세 오류가 더 필요하면

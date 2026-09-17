@@ -34,12 +34,14 @@ def attributes(values):
             return {"intValue": str(item)}
         if isinstance(item, float):
             return {"doubleValue": item}
+        if isinstance(item, dict):
+            return {"kvlistValue": {"values": attributes(item)}}
         return {"stringValue": item}
     return [{"key": key, "value": value(item)} for key, item in values.items()]
 
 
-def fixture(namespace, fields, body=RAW):
-    resource = {"service.name": "spring-boot"}
+def fixture(namespace, fields, body=RAW, container="spring-boot"):
+    resource = {"service.name": "spring-boot", "k8s.container.name": container}
     if namespace is not None:
         resource["k8s.namespace.name"] = namespace
     return {
@@ -90,12 +92,42 @@ class LogProjection(unittest.TestCase):
                     "model": "apac.amazon.nova-pro-v1:0", "caller": "certificate-api",
                     "outcome": "failed", "attempts": 2, "upstreamStatus": 429,
                     "inputTokens": 42, "outputTokens": 11, "latencyMs": 480.5,
-                    "estimatedCostUsd": 0.001, "failureDetail": RAW, "message": RAW}),
+                    "estimatedCostUsd": 0.001, "failureDetail": RAW, "message": RAW,
+                    "diagnostic": {"schema": "emr.diagnostic.v1", "code": "UPSTREAM_RATE_LIMITED",
+                        "provider_code": "ThrottlingException", "stage": "upstream", "dependency": "llm"}},
+                    container="llm-gateway"),
             fixture("bitcomputer", {"logger_name": "application", "error.type": "IOException",
                     "action": RAW, "job_id": RAW, "outcome": RAW, "message": RAW}),
             fixture("bitcomputer", {}, RAW + "\nSELECT * FROM patient\nexception: " + RAW),
+            fixture("bitcomputer", {"logger_name": "application.sql", "message": RAW, "stack_trace": RAW,
+                    "diagnostic": {"schema": "emr.diagnostic.v1", "code": "DB_CONSTRAINT",
+                        "sql_state": "23000", "sql_error_code": 1062, "stage": "save", "dependency": "rds",
+                        "error_type": "java.sql.SQLException", "code_file": "Repository.java", "code_line": 42,
+                        "stack": "java.sql.SQLException\n\tat com.example.Repository.save(Repository.java:42)\n",
+                        "exception_message": RAW, "request_body": RAW}}),
+            fixture("bitcomputer", {"logger": "certificate_api.rabbit", "diagnostic": {
+                    "schema": "emr.diagnostic.v1", "code": "JOB_FAILED", "stage": "run", "dependency": "mq",
+                    "job_id": "32443676-5a17-4a42-9a4f-559ceba972d3", "attempt": 2, "retry_count": 0,
+                    "error_type": "ConnectionError", "code_file": "certificate_worker.py", "code_line": 155,
+                    "stack": 'Traceback (most recent call last):\n  File "certificate_worker.py", line 130, in _work\nConnectionError',
+                    "exception_message": RAW}}, container="certificate-api"),
+            fixture("bitcomputer", {"logger_name": "frontend.exception",
+                    "diagnostic": {"schema": "emr.diagnostic.v1", "code": "EXCEPTION", "stack": RAW}},
+                    container="frontend"),
             fixture(None, {"message": RAW}),
             fixture("kube-system", {"component": "controller"}, "infrastructure diagnostic"),
+            # 거부 경로: 허용 컨테이너인데 code가 등록된 목록에 없는 자유 문자열.
+            fixture("bitcomputer", {"logger_name": "application.invalid_code",
+                    "diagnostic": {"schema": "emr.diagnostic.v1", "code": RAW}}),
+            # 거부 경로: 허용 컨테이너인데 schema가 v1이 아니다.
+            fixture("bitcomputer", {"logger_name": "application.schema_v2",
+                    "diagnostic": {"schema": "emr.diagnostic.v2", "code": "EXCEPTION", "stack": RAW}}),
+            # 거부 경로: diagnostic이 map이 아니라 문자열이다. error_mode: propagate에서도
+            # IsMap 가드로 타입 오류 없이 레코드 자체는 계속 내보내져야 한다.
+            fixture("bitcomputer", {"logger_name": "application.diagnostic_string", "diagnostic": RAW}),
+            # 거부 경로: namespace를 판별하지 못했는데 diagnostic이 붙어 있다.
+            fixture(None, {"logger_name": "application.no_namespace",
+                    "diagnostic": {"schema": "emr.diagnostic.v1", "code": "EXCEPTION", "stack": RAW}}),
         ]
         with tempfile.TemporaryDirectory(prefix="otel-log-projection-") as directory:
             folder = Path(directory)
@@ -165,13 +197,49 @@ class LogProjection(unittest.TestCase):
                     self.assertEqual(str(llm["upstreamStatus"]), "429")
                     self.assertEqual(str(llm["attempts"]), "2")
                     self.assertEqual(llm["latencyMs"], 480.5)
+                    llm_detail = {a["key"]: next(iter(a["value"].values())) for a in llm["diagnostic"]["values"]}
+                    self.assertEqual(llm_detail["provider_code"], "ThrottlingException")
                     general = next(fields for fields in fieldsets if fields.get("logger_name") == "application")
                     self.assertEqual(general["error.type"], "IOException")
                     self.assertNotIn("action", general)
+                    sql = next(fields for fields in fieldsets if fields.get("logger_name") == "application.sql")
+                    self.assertEqual(sql["error.kind"], "java.sql.SQLException")
+                    self.assertIn("Repository.java:42", sql["error.stack"])
+                    self.assertEqual(sql["error.message"], "EMR - DB_CONSTRAINT")
+                    # OTLP nested map도 실제 값으로 확인한다.
+                    detail = {a["key"]: next(iter(a["value"].values())) for a in sql["diagnostic"]["values"]}
+                    self.assertEqual(detail["sql_state"], "23000")
+                    self.assertEqual(str(detail["sql_error_code"]), "1062")
+                    self.assertEqual(detail["stage"], "save")
+                    job = next(fields for fields in fieldsets if fields.get("logger") == "certificate_api.rabbit")
+                    detail = {a["key"]: next(iter(a["value"].values())) for a in job["diagnostic"]["values"]}
+                    self.assertEqual(str(detail["retry_count"]), "0")
+                    self.assertEqual(detail["job_id"], "32443676-5a17-4a42-9a4f-559ceba972d3")
                     for record in actual:
                         self.assertEqual(record["traceId"].lower(), TRACE)
                         self.assertEqual(record["spanId"].lower(), SPAN)
                     self.assertTrue(any(r["body"].get("stringValue") == "infrastructure diagnostic" for r in actual))
+                    # 거부 경로: diagnostic·error.* 키가 전혀 없고 본문이 고정 문구로 치환돼야 한다.
+                    paired = list(zip(actual, fieldsets))
+                    for logger_name in ("frontend.exception", "application.invalid_code",
+                                        "application.schema_v2", "application.no_namespace"):
+                        record, fields = next((r, f) for r, f in paired if f.get("logger_name") == logger_name)
+                        self.assertNotIn("diagnostic", fields, logger_name)
+                        self.assertNotIn("error.kind", fields, logger_name)
+                        self.assertNotIn("error.stack", fields, logger_name)
+                        self.assertNotIn("error.message", fields, logger_name)
+                        self.assertEqual(record["body"]["stringValue"], "EMR log - structured fields only", logger_name)
+                        self.assertTrue(fields["observability.body_redacted"], logger_name)
+                    # 거부 경로: diagnostic이 문자열이라 IsMap 가드로 걸러지지만, error_mode: propagate에서도
+                    # 타입 오류 없이 레코드 자체는 사라지지 않고 계속 내보내져야 한다.
+                    string_record, string_fields = next(
+                        (r, f) for r, f in paired if f.get("logger_name") == "application.diagnostic_string")
+                    self.assertNotIn("diagnostic", string_fields)
+                    self.assertNotIn("error.kind", string_fields)
+                    self.assertNotIn("error.stack", string_fields)
+                    self.assertNotIn("error.message", string_fields)
+                    self.assertEqual(string_record["body"]["stringValue"], "EMR log - structured fields only")
+                    self.assertTrue(string_fields["observability.body_redacted"])
                 finally:
                     if not binary:
                         subprocess.run([docker, "rm", "-f", container], capture_output=True, timeout=15)
