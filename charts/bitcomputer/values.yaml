@@ -25,6 +25,13 @@ observability:
   otlpPort: 4317
   # emr 레포 apps/api Dockerfile 이 에이전트를 복사하는 경로. 바꾸면 두 곳을 같이 바꾼다.
   javaAgentPath: /opt/otel/opentelemetry-javaagent.jar
+  # 브라우저 RUM 은 서버 OTel 과 별개다. SDK 가 포함된 frontend 이미지를 배포한 뒤
+  # envs/prod/values.yaml 에서 활성화한다. API key 가 아닌 공개 browser client token 이다.
+  rum:
+    enabled: false
+    applicationId: ""
+    clientToken: ""
+    site: ap1.datadoghq.com
 
 ai:
   # false 면 arangodb·xraygraph·flask-radiology·llm-gateway·prescription-api·

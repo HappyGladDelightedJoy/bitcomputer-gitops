@@ -291,12 +291,15 @@ class ClusterContract(_Rendered):
         allowed = {"emr_observability.validation_job_state", "emr_observability.certificate_job_state"}
         self.assertEqual(sql_query_config["database"], "emr_observability")
         for query in sql_query_config["queries"]:
+            # 가용성 확인은 테이블을 읽거나 권한을 넓히지 않는 상수 SELECT 다.
+            if query["sql"].strip() == "SELECT 1 AS available":
+                continue
             tables = set(re.findall(r"\b(?:FROM|JOIN)\s+([A-Za-z_]+\.[A-Za-z_]+)", query["sql"], re.IGNORECASE))
             self.assertTrue(tables, query["sql"])
             self.assertLessEqual(tables, allowed, query["sql"])
             self.assertNotIn("bitcomputer.", query["sql"])
         self.assertEqual([m["metric_name"] for q in sql_query_config["queries"] for m in q["metrics"]],
-                         ["emr.async_job.count", "emr.async_job.oldest_age", "emr.async_job.finished_5m"])
+                         ["emr.availability.mysql.read_success", "emr.async_job.count", "emr.async_job.oldest_age", "emr.async_job.finished_5m"])
 
 
 class ComponentNames(_Rendered):
