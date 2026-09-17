@@ -32,7 +32,8 @@ Node의 `transform/emr_logs`가 `bitcomputer` namespace와 namespace를 판별�
 본문은 진단 계약이 있으면 `EMR - <고정 오류 코드>`, 없으면 `EMR log - structured fields only`로 치환하고
 `observability.body_redacted=true`를 남긴다. 파싱된 OTLP Trace ID·Span ID와
 Kubernetes 리소스 정보는 유지한다. 안전한 스택은 Datadog `error.stack`, 예외 타입은
-`error.kind`, 고정 오류 코드는 `error.message`에도 기록한다. 일반 Worker 원문 대신
+`error.kind`에 기록하고, `error_type`이 있는 예외 로그에 한해 고정 오류 코드를
+`error.message`에도 기록한다. 일반 Worker 원문 대신
 `diagnostic.job_id`, `stage`, `attempt`, `retry_count`로 조사한다.
 
 계약 객체는 `bitcomputer`의 spring-boot·prescription-api·certificate-api·validation-agent·

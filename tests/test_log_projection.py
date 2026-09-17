@@ -111,10 +111,23 @@ class LogProjection(unittest.TestCase):
                     "error_type": "ConnectionError", "code_file": "certificate_worker.py", "code_line": 155,
                     "stack": 'Traceback (most recent call last):\n  File "certificate_worker.py", line 130, in _work\nConnectionError',
                     "exception_message": RAW}}, container="certificate-api"),
-            fixture("bitcomputer", {"diagnostic": {"schema": "emr.diagnostic.v1", "code": "EXCEPTION", "stack": RAW}},
+            fixture("bitcomputer", {"logger_name": "frontend.exception",
+                    "diagnostic": {"schema": "emr.diagnostic.v1", "code": "EXCEPTION", "stack": RAW}},
                     container="frontend"),
             fixture(None, {"message": RAW}),
             fixture("kube-system", {"component": "controller"}, "infrastructure diagnostic"),
+            # 거부 경로: 허용 컨테이너인데 code가 등록된 목록에 없는 자유 문자열.
+            fixture("bitcomputer", {"logger_name": "application.invalid_code",
+                    "diagnostic": {"schema": "emr.diagnostic.v1", "code": RAW}}),
+            # 거부 경로: 허용 컨테이너인데 schema가 v1이 아니다.
+            fixture("bitcomputer", {"logger_name": "application.schema_v2",
+                    "diagnostic": {"schema": "emr.diagnostic.v2", "code": "EXCEPTION", "stack": RAW}}),
+            # 거부 경로: diagnostic이 map이 아니라 문자열이다. error_mode: propagate에서도
+            # IsMap 가드로 타입 오류 없이 레코드 자체는 계속 내보내져야 한다.
+            fixture("bitcomputer", {"logger_name": "application.diagnostic_string", "diagnostic": RAW}),
+            # 거부 경로: namespace를 판별하지 못했는데 diagnostic이 붙어 있다.
+            fixture(None, {"logger_name": "application.no_namespace",
+                    "diagnostic": {"schema": "emr.diagnostic.v1", "code": "EXCEPTION", "stack": RAW}}),
         ]
         with tempfile.TemporaryDirectory(prefix="otel-log-projection-") as directory:
             folder = Path(directory)
@@ -206,6 +219,27 @@ class LogProjection(unittest.TestCase):
                         self.assertEqual(record["traceId"].lower(), TRACE)
                         self.assertEqual(record["spanId"].lower(), SPAN)
                     self.assertTrue(any(r["body"].get("stringValue") == "infrastructure diagnostic" for r in actual))
+                    # 거부 경로: diagnostic·error.* 키가 전혀 없고 본문이 고정 문구로 치환돼야 한다.
+                    paired = list(zip(actual, fieldsets))
+                    for logger_name in ("frontend.exception", "application.invalid_code",
+                                        "application.schema_v2", "application.no_namespace"):
+                        record, fields = next((r, f) for r, f in paired if f.get("logger_name") == logger_name)
+                        self.assertNotIn("diagnostic", fields, logger_name)
+                        self.assertNotIn("error.kind", fields, logger_name)
+                        self.assertNotIn("error.stack", fields, logger_name)
+                        self.assertNotIn("error.message", fields, logger_name)
+                        self.assertEqual(record["body"]["stringValue"], "EMR log - structured fields only", logger_name)
+                        self.assertTrue(fields["observability.body_redacted"], logger_name)
+                    # 거부 경로: diagnostic이 문자열이라 IsMap 가드로 걸러지지만, error_mode: propagate에서도
+                    # 타입 오류 없이 레코드 자체는 사라지지 않고 계속 내보내져야 한다.
+                    string_record, string_fields = next(
+                        (r, f) for r, f in paired if f.get("logger_name") == "application.diagnostic_string")
+                    self.assertNotIn("diagnostic", string_fields)
+                    self.assertNotIn("error.kind", string_fields)
+                    self.assertNotIn("error.stack", string_fields)
+                    self.assertNotIn("error.message", string_fields)
+                    self.assertEqual(string_record["body"]["stringValue"], "EMR log - structured fields only")
+                    self.assertTrue(string_fields["observability.body_redacted"])
                 finally:
                     if not binary:
                         subprocess.run([docker, "rm", "-f", container], capture_output=True, timeout=15)
