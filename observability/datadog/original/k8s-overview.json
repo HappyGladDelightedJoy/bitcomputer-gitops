@@ -1,0 +1,1520 @@
+{
+  "title": "Kubernetes Production",
+  "description": "Datadog 기본 \"Kubernetes - Overview\" 배치를 OTel Collector 지표(k8s_cluster · kubelet_stats · Karpenter)로 옮긴 판. 장애 판단 순서는 \"EKS 가용성·확장\" 대시보드를 본다. JSON 원본: bitcomputer-gitops observability/datadog/k8s-overview.json",
+  "reflow_type": "fixed",
+  "widgets": [
+    {
+      "definition": {
+        "background_color": "blue",
+        "content": "**Kubernetes 개요** — Datadog 기본 *Kubernetes - Overview* 배치를 우리 지표로 옮긴 판이다.\n원본은 Datadog Agent 의 `kubernetes_state.*` 를 쓰지만 여기는 OTel Collector 의 `k8s_cluster` · `kubelet_stats` 와 Karpenter 지표다. 모든 칸의 늦음은 약 1분.\n**장애 판단은 'EKS 가용성·확장' 대시보드**에서 하고, 여기는 클러스터 전체를 훑어볼 때 쓴다. `kube_deployment` 변수는 Deployment 칸에만 걸린다.",
+        "font_size": "14",
+        "has_padding": true,
+        "show_tick": false,
+        "text_align": "left",
+        "type": "note",
+        "vertical_align": "center"
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 4,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "autoscale": true,
+        "precision": 0,
+        "requests": [
+          {
+            "aggregator": "last",
+            "conditional_formats": [
+              {
+                "comparator": ">",
+                "palette": "green_on_white",
+                "value": 0
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "r"
+              }
+            ],
+            "queries": [
+              {
+                "aggregator": "last",
+                "data_source": "metrics",
+                "name": "r",
+                "query": "sum:k8s.container.ready{kube_cluster_name:emr-platform-prod,$kube_namespace}"
+              }
+            ],
+            "response_format": "scalar"
+          }
+        ],
+        "timeseries_background": {
+          "type": "area"
+        },
+        "title": "Ready 컨테이너 (1분)",
+        "type": "query_value"
+      },
+      "layout": {
+        "x": 4,
+        "y": 0,
+        "width": 2,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "autoscale": true,
+        "description": "Succeeded 는 Job(seed 등)이 끝난 것이라 정상이다. Failed 가 섞이면 확인한다.",
+        "precision": 0,
+        "requests": [
+          {
+            "aggregator": "last",
+            "conditional_formats": [
+              {
+                "comparator": ">=",
+                "palette": "yellow_on_white",
+                "value": 0
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "default_zero(s) + default_zero(f)"
+              }
+            ],
+            "queries": [
+              {
+                "aggregator": "last",
+                "data_source": "metrics",
+                "name": "s",
+                "query": "sum:karpenter_pods_state{phase:succeeded}"
+              },
+              {
+                "aggregator": "last",
+                "data_source": "metrics",
+                "name": "f",
+                "query": "sum:karpenter_pods_state{phase:failed}"
+              }
+            ],
+            "response_format": "scalar"
+          }
+        ],
+        "timeseries_background": {
+          "type": "area"
+        },
+        "title": "완료 · 실패 파드 (1분)",
+        "type": "query_value"
+      },
+      "layout": {
+        "x": 6,
+        "y": 0,
+        "width": 2,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "requests": [
+          {
+            "display_type": "bars",
+            "formulas": [
+              {
+                "formula": "r"
+              }
+            ],
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "r",
+                "query": "sum:k8s.container.ready{kube_cluster_name:emr-platform-prod,$kube_namespace} by {pod_name}"
+              }
+            ],
+            "response_format": "timeseries",
+            "style": {
+              "palette": "dog_classic"
+            }
+          }
+        ],
+        "show_legend": false,
+        "title": "파드별 Ready 컨테이너 (1분)",
+        "type": "timeseries"
+      },
+      "layout": {
+        "x": 8,
+        "y": 0,
+        "width": 4,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "이벤트 · 상위 상태",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "Normal",
+                      "formula": "normal"
+                    },
+                    {
+                      "alias": "Warning",
+                      "formula": "warning"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "compute": {
+                        "aggregation": "count"
+                      },
+                      "data_source": "logs",
+                      "indexes": [
+                        "*"
+                      ],
+                      "name": "normal",
+                      "search": {
+                        "query": "@k8s.resource.name:events @object.type:Normal"
+                      }
+                    },
+                    {
+                      "compute": {
+                        "aggregation": "count"
+                      },
+                      "data_source": "logs",
+                      "indexes": [
+                        "*"
+                      ],
+                      "name": "warning",
+                      "search": {
+                        "query": "@k8s.resource.name:events @object.type:Warning"
+                      }
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "dog_classic"
+                  }
+                }
+              ],
+              "show_legend": true,
+              "title": "쿠버네티스 이벤트 수: Normal · Warning (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 4,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "description": "kubelet_stats 가 지표를 받아 온 노드 수. Ready 노드보다 적으면 그 노드의 otel-node 나 kubelet 을 본다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "palette": "white_on_green",
+                      "value": 0
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "count_not_null(k)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "k",
+                      "query": "max:k8s.node.cpu.usage{kube_cluster_name:emr-platform-prod} by {host}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "응답하는 kubelet (1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 4,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "palette": "white_on_green",
+                      "value": 0
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "n"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "n",
+                      "query": "sum:k8s.node.condition_ready{kube_cluster_name:emr-platform-prod}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "Ready 노드 (1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "palette": "white_on_green",
+                      "value": 0
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "p"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "p",
+                      "query": "sum:karpenter_pods_state{phase:running,ready:true,namespace:$kube_namespace.value}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "Ready 파드 (1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 8,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "description": "선택한 시간 범위에 한 번이라도 보인 컨테이너 중 지금 Ready 가 아닌 수. 끝난 Job(seed·arango-init) 컨테이너가 여기 들어가므로 0 이 아니어도 바로 장애는 아니다. 늘어나면 아래 이벤트 목록을 본다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "palette": "white_on_yellow",
+                      "value": 0
+                    },
+                    {
+                      "comparator": "<=",
+                      "palette": "white_on_green",
+                      "value": 0
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "count_not_null(all) - ready"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "all",
+                      "query": "max:k8s.container.ready{kube_cluster_name:emr-platform-prod,$kube_namespace} by {pod_name,kube_container_name}"
+                    },
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "ready",
+                      "query": "sum:k8s.container.ready{kube_cluster_name:emr-platform-prod,$kube_namespace}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "NotReady 컨테이너 (끝난 Job 포함, 1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 10,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "formulas": [
+                    {
+                      "formula": "p"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "p",
+                      "query": "sum:karpenter_pods_state{phase:running,namespace:$kube_namespace.value} by {node}"
+                    }
+                  ],
+                  "response_format": "scalar",
+                  "sort": {
+                    "count": 10,
+                    "order_by": [
+                      {
+                        "index": 0,
+                        "order": "desc",
+                        "type": "formula"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "style": {
+                "palette": "green"
+              },
+              "title": "노드별 실행 파드 (1분)",
+              "type": "toplist"
+            },
+            "layout": {
+              "height": 2,
+              "width": 4,
+              "x": 4,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "formulas": [
+                    {
+                      "formula": "c"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "c",
+                      "query": "sum:k8s.container.ready{kube_cluster_name:emr-platform-prod,$kube_namespace} by {host}"
+                    }
+                  ],
+                  "response_format": "scalar",
+                  "sort": {
+                    "count": 10,
+                    "order_by": [
+                      {
+                        "index": 0,
+                        "order": "desc",
+                        "type": "formula"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "style": {
+                "palette": "green"
+              },
+              "title": "노드별 Ready 컨테이너 (1분)",
+              "type": "toplist"
+            },
+            "layout": {
+              "height": 2,
+              "width": 4,
+              "x": 8,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@object.type",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@object.reason",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@object.regarding.kind",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@object.regarding.name",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@object.note",
+                      "width": "full"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "logs_stream",
+                    "indexes": [],
+                    "query_string": "@k8s.resource.name:events"
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "최근 쿠버네티스 이벤트",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 4,
+              "width": 12,
+              "x": 0,
+              "y": 4
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 3,
+        "width": 12,
+        "height": 9
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_green",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "자원 사용",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "description": "kubelet 기준. host 는 EC2 인스턴스 id 다.",
+              "requests": [
+                {
+                  "formulas": [
+                    {
+                      "formula": "c"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "avg",
+                      "data_source": "metrics",
+                      "name": "c",
+                      "query": "max:k8s.node.cpu.usage{kube_cluster_name:emr-platform-prod} by {host,instance-type}"
+                    }
+                  ],
+                  "response_format": "scalar",
+                  "sort": {
+                    "count": 10,
+                    "order_by": [
+                      {
+                        "index": 0,
+                        "order": "desc",
+                        "type": "formula"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "style": {
+                "palette": "orange"
+              },
+              "title": "노드별 CPU 사용 (코어, 1분)",
+              "type": "toplist"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "kubelet 기준. host 는 EC2 인스턴스 id 다.",
+              "requests": [
+                {
+                  "formulas": [
+                    {
+                      "formula": "m"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "avg",
+                      "data_source": "metrics",
+                      "name": "m",
+                      "query": "max:k8s.node.memory.working_set{kube_cluster_name:emr-platform-prod} by {host,instance-type}"
+                    }
+                  ],
+                  "response_format": "scalar",
+                  "sort": {
+                    "count": 10,
+                    "order_by": [
+                      {
+                        "index": 0,
+                        "order": "desc",
+                        "type": "formula"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "style": {
+                "palette": "blue"
+              },
+              "title": "노드별 메모리 working set (1분)",
+              "type": "toplist"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "요청 선이 할당 가능 선에 닿으면 그 노드에는 더 스케줄되지 않는다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "요청",
+                      "formula": "req"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "req",
+                      "query": "max:karpenter_nodes_total_pod_requests{resource_type:cpu} by {node_name}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "warm"
+                  }
+                },
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "할당 가능",
+                      "formula": "alloc"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "alloc",
+                      "query": "max:karpenter_nodes_allocatable{resource_type:cpu} by {node_name}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "line_type": "dashed",
+                    "palette": "grey"
+                  }
+                }
+              ],
+              "show_legend": true,
+              "title": "노드별 CPU 요청 합 · 할당 가능 (코어, 1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 3
+            }
+          },
+          {
+            "definition": {
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "요청",
+                      "formula": "req"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "req",
+                      "query": "max:karpenter_nodes_total_pod_requests{resource_type:memory} by {node_name}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "cool"
+                  }
+                },
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "할당 가능",
+                      "formula": "alloc"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "alloc",
+                      "query": "max:karpenter_nodes_allocatable{resource_type:memory} by {node_name}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "line_type": "dashed",
+                    "palette": "grey"
+                  }
+                }
+              ],
+              "show_legend": true,
+              "title": "노드별 메모리 요청 합 · 할당 가능 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 3
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "formulas": [
+                    {
+                      "formula": "1000 * c"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "avg",
+                      "data_source": "metrics",
+                      "name": "c",
+                      "query": "max:k8s.pod.cpu.usage{kube_cluster_name:emr-platform-prod,$kube_namespace} by {pod_name}"
+                    }
+                  ],
+                  "response_format": "scalar",
+                  "sort": {
+                    "count": 10,
+                    "order_by": [
+                      {
+                        "index": 0,
+                        "order": "desc",
+                        "type": "formula"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "style": {
+                "palette": "orange"
+              },
+              "title": "CPU 를 가장 많이 쓰는 파드 (millicore, 1분)",
+              "type": "toplist"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 6
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "formulas": [
+                    {
+                      "formula": "m"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "avg",
+                      "data_source": "metrics",
+                      "name": "m",
+                      "query": "max:k8s.pod.memory.working_set{kube_cluster_name:emr-platform-prod,$kube_namespace} by {pod_name}"
+                    }
+                  ],
+                  "response_format": "scalar",
+                  "sort": {
+                    "count": 10,
+                    "order_by": [
+                      {
+                        "index": 0,
+                        "order": "desc",
+                        "type": "formula"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "style": {
+                "palette": "blue"
+              },
+              "title": "메모리를 가장 많이 쓰는 파드 (working set, 1분)",
+              "type": "toplist"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 6
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 12,
+        "width": 12,
+        "height": 11
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_purple",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "워크로드 — DaemonSet · Deployment · ReplicaSet · 컨테이너",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "autoscale": true,
+              "description": "gateway 두 대로 갈린 host 태그 중 한쪽 합만 쓴다(중복 제거).",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "formula": "top(d, 1, 'last', 'desc')"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "d",
+                      "query": "sum:k8s.daemonset.desired_scheduled_nodes{kube_cluster_name:emr-platform-prod,$kube_namespace} by {host}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "DaemonSet Desired 노드 (1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "display_type": "area",
+                  "formulas": [
+                    {
+                      "formula": "d"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "d",
+                      "query": "max:k8s.daemonset.desired_scheduled_nodes{kube_cluster_name:emr-platform-prod,$kube_namespace} by {kube_daemon_set}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "cool"
+                  }
+                }
+              ],
+              "show_legend": false,
+              "title": "DaemonSet별 원하는 노드 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 2,
+              "width": 4,
+              "x": 2,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "formula": "top(d, 1, 'last', 'desc')"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "d",
+                      "query": "sum:k8s.deployment.desired{kube_cluster_name:emr-platform-prod,$kube_namespace,$kube_deployment} by {host}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "Desired 파드 (Deployment, 1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "display_type": "area",
+                  "formulas": [
+                    {
+                      "formula": "d"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "d",
+                      "query": "max:k8s.deployment.desired{kube_cluster_name:emr-platform-prod,$kube_namespace,$kube_deployment} by {kube_deployment}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "purple"
+                  }
+                }
+              ],
+              "show_legend": false,
+              "title": "Deployment별 원하는 파드 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 2,
+              "width": 4,
+              "x": 8,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "palette": "green_on_white",
+                      "value": 0
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "top(r, 1, 'last', 'desc')"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "r",
+                      "query": "sum:k8s.daemonset.ready_nodes{kube_cluster_name:emr-platform-prod,$kube_namespace} by {host}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "DaemonSet Ready 노드 (1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 0,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "display_type": "area",
+                  "formulas": [
+                    {
+                      "formula": "r"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "r",
+                      "query": "max:k8s.daemonset.ready_nodes{kube_cluster_name:emr-platform-prod,$kube_namespace} by {kube_daemon_set}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "warm"
+                  }
+                }
+              ],
+              "show_legend": false,
+              "title": "DaemonSet별 Ready 노드 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 2,
+              "width": 4,
+              "x": 2,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "palette": "green_on_white",
+                      "value": 0
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "top(a, 1, 'last', 'desc')"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:k8s.deployment.available{kube_cluster_name:emr-platform-prod,$kube_namespace,$kube_deployment} by {host}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "가용 파드 (Deployment, 1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 6,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "display_type": "area",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:k8s.deployment.available{kube_cluster_name:emr-platform-prod,$kube_namespace,$kube_deployment} by {kube_deployment}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "green"
+                  }
+                }
+              ],
+              "show_legend": false,
+              "title": "Deployment별 가용 파드 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 2,
+              "width": 4,
+              "x": 8,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "palette": "white_on_red",
+                      "value": 0
+                    },
+                    {
+                      "comparator": "<=",
+                      "palette": "white_on_green",
+                      "value": 0
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "top(d, 1, 'last', 'desc') - top(a, 1, 'last', 'desc')"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "d",
+                      "query": "sum:k8s.deployment.desired{kube_cluster_name:emr-platform-prod,$kube_namespace,$kube_deployment} by {host}"
+                    },
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:k8s.deployment.available{kube_cluster_name:emr-platform-prod,$kube_namespace,$kube_deployment} by {host}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "사용 불가 파드 (Deployment, 1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 0,
+              "y": 4
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "formula": "cutoff_min(d - a, 1)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "d",
+                      "query": "max:k8s.deployment.desired{kube_cluster_name:emr-platform-prod,$kube_namespace,$kube_deployment} by {kube_deployment}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:k8s.deployment.available{kube_cluster_name:emr-platform-prod,$kube_namespace,$kube_deployment} by {kube_deployment}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "warm"
+                  }
+                }
+              ],
+              "show_legend": false,
+              "title": "Deployment별 사용 불가 파드 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 2,
+              "width": 4,
+              "x": 2,
+              "y": 4
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "formula": "cutoff_min(d - a, 1)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "d",
+                      "query": "max:k8s.replicaset.desired{kube_cluster_name:emr-platform-prod,$kube_namespace} by {kube_replica_set}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:k8s.replicaset.available{kube_cluster_name:emr-platform-prod,$kube_namespace} by {kube_replica_set}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "warm"
+                  }
+                }
+              ],
+              "show_legend": false,
+              "title": "ReplicaSet 준비 안 된 레플리카 (원하는 − 가용, 1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 4
+            }
+          },
+          {
+            "definition": {
+              "description": "Ready 는 지금 Ready 인 컨테이너 수, 재시작은 구간마다 늘어난 재시작 수. 컨테이너 단위 재시작은 'EKS 가용성·확장' 의 재시작 칸에서 본다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "Ready",
+                      "formula": "ready"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "ready",
+                      "query": "sum:k8s.container.ready{kube_cluster_name:emr-platform-prod,$kube_namespace}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "green"
+                  }
+                },
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "재시작",
+                      "formula": "monotonic_diff(rs)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "rs",
+                      "query": "sum:k8s.container.restarts{kube_cluster_name:emr-platform-prod,$kube_namespace}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "warm"
+                  }
+                }
+              ],
+              "show_legend": true,
+              "title": "컨테이너 상태: Ready · 재시작 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 6
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 46,
+        "width": 12,
+        "height": 10
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_orange",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "네트워크 · 디스크 (노드별)",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "description": "노드 위 파드들의 수신 합. host 는 EC2 인스턴스 id 다.",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "rx"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "rx",
+                      "query": "sum:k8s.pod.network.io{kube_cluster_name:emr-platform-prod,direction:receive} by {host}.as_rate()"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "purple"
+                  }
+                }
+              ],
+              "show_legend": false,
+              "title": "노드별 수신 (bytes/s, 1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "tx"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "tx",
+                      "query": "sum:k8s.pod.network.io{kube_cluster_name:emr-platform-prod,direction:transmit} by {host}.as_rate()"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "green"
+                  }
+                }
+              ],
+              "show_legend": false,
+              "title": "노드별 송신 (bytes/s, 1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "formula": "e"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "e",
+                      "query": "sum:k8s.pod.network.errors{kube_cluster_name:emr-platform-prod} by {host}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "warm"
+                  }
+                }
+              ],
+              "show_legend": false,
+              "title": "노드별 네트워크 오류 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 3
+            }
+          },
+          {
+            "definition": {
+              "description": "kubelet_stats 에는 디스크 읽기·쓰기 지표가 없어 원본의 Disk I/O 칸 대신 사용률을 둔다.",
+              "markers": [
+                {
+                  "display_type": "warning dashed",
+                  "label": "85%",
+                  "value": "y = 85"
+                }
+              ],
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "100 * u / c"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "u",
+                      "query": "max:k8s.node.filesystem.usage{kube_cluster_name:emr-platform-prod} by {host}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "c",
+                      "query": "max:k8s.node.filesystem.capacity{kube_cluster_name:emr-platform-prod} by {host}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "cool"
+                  }
+                }
+              ],
+              "show_legend": false,
+              "title": "노드별 파일시스템 사용률 (%, 1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 3
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 56,
+        "width": 12,
+        "height": 7
+      }
+    }
+  ],
+  "template_variables": [
+    {
+      "name": "kube_namespace",
+      "prefix": "kube_namespace",
+      "available_values_query": {
+        "data_source": "metrics",
+        "query": "sum:k8s.deployment.desired{kube_cluster_name:emr-platform-prod} by {kube_namespace}.rollup(sum, 3600)"
+      },
+      "defaults": [
+        "*"
+      ]
+    },
+    {
+      "name": "kube_deployment",
+      "prefix": "kube_deployment",
+      "available_values_query": {
+        "data_source": "metrics",
+        "query": "sum:k8s.deployment.desired{kube_cluster_name:emr-platform-prod} by {kube_deployment}.rollup(sum, 3600)"
+      },
+      "defaults": [
+        "*"
+      ]
+    }
+  ]
+}

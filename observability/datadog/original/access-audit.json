@@ -1,0 +1,1004 @@
+{
+  "title": "접근 제어·감사 (CloudTrail · EKS Audit · KMS)",
+  "description": "CloudTrail·EKS 감사 로그에서 만든 emr.logs 매트릭을 중심으로, AWS 리소스 접근 거부·권한 변경·보안 변경을 감지한다.",
+  "reflow_type": "fixed",
+  "widgets": [
+    {
+      "definition": {
+        "background_color": "blue",
+        "content": "**접근 제어·감사** : 관측 대상은 세 가지다. **누구가 거부됐는가**, **누가 권한을 바꿨는가**, **보안 경계가 바뀌었는가**.\n\n위에서 아래로 **① 증상 → ② CloudTrail → ③ EKS API → ④ 암호화·시크릿 → ⑤ 제한된·외부 접근** 순서로 읽는다.\n\n제목 괄호는 데이터 지연: 1분 = 로그 기반 매트릭(emr.logs.*), 2~3분 = CloudWatch Metric Stream(aws.*). 알람은 이 대시보드에서 **① 증상의 AccessDenied · EKS Forbidden 급증** 만 낸다.\n\n한계: 앱 레벨 감사(어떤 환자·진료 리소스가 누구에 의해 조회·수정됐는가)는 앱 계측이 필요하며 여기 없다. 마지막 그룹에 필요한 계측 목록을 남긴다.",
+        "font_size": "14",
+        "has_padding": true,
+        "show_tick": false,
+        "text_align": "left",
+        "type": "note",
+        "vertical_align": "center"
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 2
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "① 증상 — 거부·차단·변경 이벤트가 있는가",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "autoscale": true,
+              "description": "AWS API 호출이 IAM 정책에 의해 거부된 횟수. 0 이 기본, 값이 뜨면 즉시 조사. 정상 자동화 오류인지 침해 시도인지 구분 필요.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "conditional_formats": [
+                    {
+                      "comparator": "=",
+                      "palette": "white_on_green",
+                      "value": 0
+                    },
+                    {
+                      "comparator": "<=",
+                      "palette": "white_on_yellow",
+                      "value": 5
+                    },
+                    {
+                      "comparator": ">",
+                      "palette": "white_on_red",
+                      "value": 5
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "default_zero(a)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:emr.logs.cloud_trail_access_denied{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "CloudTrail AccessDenied (1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "description": "K8s API 서버가 RBAC 로 거부한 요청. 앱·CI/CD 서비스어카운트의 권한 부족일 수도, 잘못된 접근 시도일 수도.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "conditional_formats": [
+                    {
+                      "comparator": "=",
+                      "palette": "white_on_green",
+                      "value": 0
+                    },
+                    {
+                      "comparator": "<=",
+                      "palette": "white_on_yellow",
+                      "value": 5
+                    },
+                    {
+                      "comparator": ">",
+                      "palette": "white_on_red",
+                      "value": 5
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "default_zero(f)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "f",
+                      "query": "sum:emr.logs.eks_audit_forbidden{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "EKS Audit Forbidden (1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 2,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "description": "IAM 정책·사용자·역할·키에 write 가 발생한 횟수. 정상 변경 관리 창구 외에서 뜨면 조사.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "conditional_formats": [
+                    {
+                      "comparator": "=",
+                      "palette": "white_on_green",
+                      "value": 0
+                    },
+                    {
+                      "comparator": ">",
+                      "palette": "white_on_yellow",
+                      "value": 0
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "default_zero(i)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "i",
+                      "query": "sum:emr.logs.cloud_trail_iam_write{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "IAM Write 이벤트 (1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 4,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "description": "SG·NACL·VPC 엔드포인트 등 네트워크 경계 변경. 임의 변경은 즉시 조사.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "conditional_formats": [
+                    {
+                      "comparator": "=",
+                      "palette": "white_on_green",
+                      "value": 0
+                    },
+                    {
+                      "comparator": ">",
+                      "palette": "white_on_yellow",
+                      "value": 0
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "default_zero(n)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "n",
+                      "query": "sum:emr.logs.cloud_trail_network_security_change{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "네트워크 보안 변경 (1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "description": "Firehose 가 데이터 암호화·복호화용 KMS 키에 접근하지 못한 횟수. 뜨면 키 정책 확인.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "conditional_formats": [
+                    {
+                      "comparator": "=",
+                      "palette": "white_on_green",
+                      "value": 0
+                    },
+                    {
+                      "comparator": ">",
+                      "palette": "white_on_red",
+                      "value": 0
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "default_zero(k)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "k",
+                      "query": "sum:aws.firehose.kmskey_access_denied{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "Firehose KMS 접근 거부 (2~3분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 8,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "description": "Firehose 가 Secrets Manager 에 접근하지 못한 예외 횟수. 뜨면 시크릿 정책·회전 이슈.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "conditional_formats": [
+                    {
+                      "comparator": "=",
+                      "palette": "white_on_green",
+                      "value": 0
+                    },
+                    {
+                      "comparator": ">",
+                      "palette": "white_on_red",
+                      "value": 0
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "default_zero(s)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "s",
+                      "query": "sum:aws.firehose.secrets_manager_access_denied_exception{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "Firehose Secrets 접근 거부 (2~3분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 10,
+              "y": 0
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 2,
+        "width": 12,
+        "height": 3
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_purple",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "② CloudTrail 감사 — 거부 · 권한 변경 · 보안 변경",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "description": "회색 밴드 벗어난 스파이크는 조사. 특정 서비스·주체에 몰리면 자동화 실수 가능성, 랜덤이면 외부 시도 가능성.",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "anomalies(query1, \"basic\", 2)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "query1",
+                      "query": "sum:emr.logs.cloud_trail_access_denied{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": false,
+              "title": "CloudTrail AccessDenied 추이 · 이상치 탐지 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 12,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "정상 변경 창구(Terraform·SSO 등) 외 시간대에 값이 뜨면 조사. 큰 스파이크는 대량 정책 변경.",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "formula": "default_zero(i)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "i",
+                      "query": "sum:emr.logs.cloud_trail_iam_write{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": false,
+              "title": "IAM Write 이벤트 추이 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 3
+            }
+          },
+          {
+            "definition": {
+              "description": "SG 규칙 추가·삭제, NACL 변경, VPC 엔드포인트 변경 등. 정기 변경 창구 외 시점의 값은 조사.",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "formula": "default_zero(n)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "n",
+                      "query": "sum:emr.logs.cloud_trail_network_security_change{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": false,
+              "title": "네트워크 보안 변경 추이 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 3
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 5,
+        "width": 12,
+        "height": 7
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_green",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "③ EKS API 접근 감사 (K8s RBAC · API 서버)",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "description": "K8s API 접근 감사 3종. Forbidden 은 RBAC 거부, 인증 실패는 IAM authenticator 통과 실패, Secret 조회는 K8s Secret 리소스 GET 이벤트. 배포 직후 Forbidden 스파이크는 새 서비스어카운트 권한 부족, 인증 실패 지속은 만료된 kubeconfig·잘못된 role, Secret GET 지속 증가는 조사 대상.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "Forbidden (RBAC)",
+                      "formula": "default_zero(f)"
+                    },
+                    {
+                      "alias": "인증 실패",
+                      "formula": "default_zero(af)"
+                    },
+                    {
+                      "alias": "Secret 조회",
+                      "formula": "default_zero(sg)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "f",
+                      "query": "sum:emr.logs.eks_audit_forbidden{*}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "af",
+                      "query": "sum:emr.logs.eks_authenticator_failure{*}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "sg",
+                      "query": "sum:emr.logs.eks_secret_get{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "EKS 접근 감사 이벤트 (Forbidden · 인증 실패 · Secret 조회, 1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "5xx 는 API 서버 자체 문제, 429 는 rate limit, 4xx 는 클라이언트 요청 오류. 429 지속되면 컨트롤러가 서버를 두들기고 있음.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "4xx",
+                      "formula": "c4"
+                    },
+                    {
+                      "alias": "5xx",
+                      "formula": "c5"
+                    },
+                    {
+                      "alias": "429",
+                      "formula": "c429"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "c4",
+                      "query": "sum:aws.eks.apiserver_request_total_4xx{*}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "c5",
+                      "query": "sum:aws.eks.apiserver_request_total_5xx{*}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "c429",
+                      "query": "sum:aws.eks.apiserver_request_total_429{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "EKS API 서버 4xx · 5xx · 429 (2~3분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "LIST·GET 이 느려지면 캐시·informer 실패 유발. POST·PATCH·DELETE 가 느려지면 컨트롤러 재조정 지연.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "GET",
+                      "formula": "g"
+                    },
+                    {
+                      "alias": "LIST",
+                      "formula": "l"
+                    },
+                    {
+                      "alias": "POST",
+                      "formula": "p"
+                    },
+                    {
+                      "alias": "PUT",
+                      "formula": "pu"
+                    },
+                    {
+                      "alias": "PATCH",
+                      "formula": "pa"
+                    },
+                    {
+                      "alias": "DELETE",
+                      "formula": "d"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "g",
+                      "query": "avg:aws.eks.apiserver_request_duration_seconds_get_p99{*}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "l",
+                      "query": "avg:aws.eks.apiserver_request_duration_seconds_list_p99{*}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "p",
+                      "query": "avg:aws.eks.apiserver_request_duration_seconds_post_p99{*}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "pu",
+                      "query": "avg:aws.eks.apiserver_request_duration_seconds_put_p99{*}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "pa",
+                      "query": "avg:aws.eks.apiserver_request_duration_seconds_patch_p99{*}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "d",
+                      "query": "avg:aws.eks.apiserver_request_duration_seconds_delete_p99{*}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "EKS API verb 별 p99 지연 (2~3분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 12,
+              "x": 0,
+              "y": 3
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 12,
+        "width": 12,
+        "height": 7
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_orange",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "④ 암호화 · 시크릿 접근 (KMS · Secrets Manager)",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "description": "정상 배경 트래픽. 갑자기 0 이 되면 KMS 사용 서비스가 죽었거나 키 정책 문제. 급증하면 새 워크로드나 침해 시도 가능성.",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "default_zero(k)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "k",
+                      "query": "sum:aws.kms.successful_request{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": false,
+              "title": "KMS 성공 요청 추이 (2~3분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "access_denied 는 IAM·키 정책, disabled 는 키 비활성화, invalid_state 는 키 상태 이상, not_found 는 키 삭제·경로 오류.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "access_denied",
+                      "formula": "ad"
+                    },
+                    {
+                      "alias": "disabled",
+                      "formula": "dis"
+                    },
+                    {
+                      "alias": "invalid_state",
+                      "formula": "inv"
+                    },
+                    {
+                      "alias": "not_found",
+                      "formula": "nf"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "ad",
+                      "query": "sum:aws.firehose.kmskey_access_denied{*}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "dis",
+                      "query": "sum:aws.firehose.kmskey_disabled{*}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "inv",
+                      "query": "sum:aws.firehose.kmskey_invalid_state{*}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "nf",
+                      "query": "sum:aws.firehose.kmskey_not_found{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Firehose KMS 접근 실패 (2~3분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "0 이 정상. 뜨면 시크릿 회전·정책 이슈 확인.",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "formula": "default_zero(s)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "s",
+                      "query": "sum:aws.firehose.secrets_manager_access_denied_exception{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": false,
+              "title": "Firehose Secrets Manager 접근 거부 (2~3분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 12,
+              "x": 0,
+              "y": 3
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 19,
+        "width": 12,
+        "height": 7
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_yellow",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "⑤ 제한된 접근 · 외부 접근 감사",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "background_color": "white",
+              "content": "권한 밖 데이터에 접근하거나 외부에서 들어오는 정황을 감지한다. 콘솔 세션 시작(누가 직접 서버·자원에 붙었나), 네트워크 계층 차단(막혀야 할 접근이 시도됐나), 캐시 인증·인가 실패(권한 없는 자격증명으로 데이터 접근 시도)를 본다. emr.logs.* 는 1분, aws.* 는 2~3분 지연.",
+              "font_size": "13",
+              "show_tick": false,
+              "text_align": "left",
+              "tick_edge": "left",
+              "tick_pos": "50%",
+              "type": "note"
+            },
+            "layout": {
+              "height": 1,
+              "width": 12,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "SSM Session Manager 로 인스턴스에 콘솔 접속한 이벤트. 정상 운영 창구 외 시점·빈도로 뜨면 조사. 세션은 곧 서버 내부 데이터·자원 직접 접근을 의미한다.",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "formula": "default_zero(s)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "s",
+                      "query": "sum:emr.logs.ssm_session_start{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": false,
+              "title": "SSM 콘솔 세션 시작 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 1
+            }
+          },
+          {
+            "definition": {
+              "description": "VPC Flow Log 가 REJECT 한 연결. 보안그룹·NACL 이 막은 접근 시도. 지속 증가는 스캐닝·잘못된 라우팅·침해 시도 가능성. 특정 시점 급증은 조사 대상.",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "formula": "default_zero(r)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "r",
+                      "query": "sum:emr.logs.vpc_flow_reject{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": false,
+              "title": "VPC Flow 차단(REJECT) 추이 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 1
+            }
+          },
+          {
+            "definition": {
+              "description": "사설 엔드포인트에서 packets_dropped(패킷 폐기)·rst_packets_received(연결 강제 종료)가 오르면 서비스 간 사설 통신에 이상. 정상 경로 외 접근 시도이거나 엔드포인트 정책 거부일 수 있다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "packets_dropped",
+                      "formula": "d"
+                    },
+                    {
+                      "alias": "rst_received",
+                      "formula": "rst"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "d",
+                      "query": "sum:aws.privatelinkendpoints.packets_dropped{*}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "rst",
+                      "query": "sum:aws.privatelinkendpoints.rst_packets_received{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "PrivateLink 연결 이상: 드롭·RST (2~3분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 4
+            }
+          },
+          {
+            "definition": {
+              "description": "Redis 접근 제어 실패. authentication_failures 는 잘못된 자격증명 접속 시도, command/key/channel_authorization_failures 는 권한 없는 명령·키·채널 접근 시도. 캐시에 담긴 데이터에 권한 밖 접근을 시도한 직접 신호.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "인증 실패",
+                      "formula": "auth"
+                    },
+                    {
+                      "alias": "command 인가 실패",
+                      "formula": "cmd"
+                    },
+                    {
+                      "alias": "key 인가 실패",
+                      "formula": "key"
+                    },
+                    {
+                      "alias": "channel 인가 실패",
+                      "formula": "ch"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "auth",
+                      "query": "sum:aws.elasticache.authentication_failures{*}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "cmd",
+                      "query": "sum:aws.elasticache.command_authorization_failures{*}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "key",
+                      "query": "sum:aws.elasticache.key_authorization_failures{*}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "ch",
+                      "query": "sum:aws.elasticache.channel_authorization_failures{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "ElastiCache 인증·인가 실패 (2~3분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 4
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 26,
+        "width": 12,
+        "height": 8
+      }
+    },
+    {
+      "definition": {
+        "background_color": "gray",
+        "content": "**여전히 앱 계측이 필요한 것**\n- **환자·진료·작업 리소스 접근 기록** — `app.access.record{user_id, role, resource_type, resource_id, action}` + 구조화 감사 로그. APM span tag 로도 구현 가능.\n- **인가 결정 사유** — `app.authz.decisions{decision, reason, policy_id, user_id, role}`. HTTP 상태 코드만으론 왜 거부됐는지 안 나옴.\n- **예상 정책과 실제 결정의 불일치** — `app.authz.policy_mismatch{expected, actual, policy_id}`. 정책 코드 회귀 감지.\n- **자기 소관 외 리소스 조회** — `app.query.reads{is_own_scope:false, user_id, resource_type}`. 사생활 침해적 접근.\n- **환자/진료/작업 연결 검증 실패** — `app.linkage.validation.failures{resource_type, failure_type}`.\n\n우선순위: APM 이 이미 있으니 **span tag 추가**로 `user_id`, `resource_type`, `is_own_scope` 를 붙이는 게 가장 빠른 개선. 새 매트릭 emit 은 그 다음 단계.",
+        "font_size": "14",
+        "has_padding": true,
+        "show_tick": false,
+        "text_align": "left",
+        "type": "note",
+        "vertical_align": "center"
+      },
+      "layout": {
+        "x": 0,
+        "y": 34,
+        "width": 12,
+        "height": 3
+      }
+    }
+  ]
+}
