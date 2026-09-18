@@ -26,14 +26,15 @@
 
 ## 2. "옵저버빌리티 적용" 의 정의
 
-모든 사용자 대시보드에 아래 여섯을 적용한다. 대상: `xtf-9ia-rjx` 핵심 업무·접속, `pi8-sdw-j8b` 핵심 업무 흐름,
+모든 사용자 대시보드(2026-09-18 기준 6개)에 아래 여섯을 적용한다. 대상: `pi8-sdw-j8b` 핵심 업무 흐름,
 `8d8-qpk-meu` 비동기 작업·MQ, `uht-xer-imz` 데이터 저장·전송 정합성, `epw-mvs-y48` 구성요소 상세,
-`5xk-xvi-bt5` 선택 API 조사, `9dj-578-xh6` 접근 제어·감사, `ihh-6ek-rvc` Kubernetes Production.
+`9dj-578-xh6` 접근 제어·감사, `ihh-6ek-rvc` Kubernetes Production.
+(`xtf-9ia-rjx` 핵심 업무·접속과 `5xk-xvi-bt5` 선택 API 조사는 삭제됐다. 핵심 API 신호는 `pi8` 이 맡는다.)
 
 | # | 항목 | 기준 |
 |---|---|---|
 | O1 | prod 범위 | 모든 쿼리에 `env:prod`(또는 prod 고유 태그). `{*}` 금지. test 환경 값 제거 |
-| O2 | 알림 | 대시보드의 증상 신호마다 모니터. 대시보드 맨 위에 그 모니터들의 상태 위젯(`manage_status`, 태그 `dashboard:<slug>` 로 묶음). 조사용 대시보드(`5xk`)는 제외 |
+| O2 | 알림 | 대시보드의 증상 신호마다 모니터. 대시보드 맨 위에 그 모니터들의 상태 위젯(`manage_status`, 태그 `dashboard:<slug>` 로 묶음) |
 | O3 | 드릴다운 | 앱 신호 위젯에 `custom_links`: 같은 태그로 APM 트레이스, 로그, 서비스 페이지. 인프라 위젯은 해당 k8s 리소스·호스트로 |
 | O4 | 변경 겹쳐 보기 | 시계열에 배포 표시(이미지 `version` 변경 이벤트). 소스는 구현 계획에서 확인(Argo 이벤트 또는 `emr.deploy.count`) |
 | O5 | 읽는 순서 | 위에서 아래로 증상 → 원인. 맨 위 노트에 "이상하면 어디로 가나"(다음 대시보드·런북 링크) |
@@ -126,10 +127,8 @@ FK 로 이미 막힌 관계(history→patient, history_diagnose→history, waiti
 |---|---|---|
 | `8d8` 비동기 작업·MQ | 처리시간 p50·p95·p99(phase별), 재전달·무시된 결과·발행 실패, 기존 중복 쿼리 정리 | 전체시간 p95 급증, 실패 비율, 재전달 > 0 지속, 무시된 결과 > 0, pending 최고령 > 10분, consumer_count = 0 |
 | `uht` 정합성 | 4.1 교체, 4.2·4.3 위젯, 설명의 SQS·Firehose 불일치 정리 | 정합성 위반 > 0(check별), 쿼리 오류율, 커넥션 대기, RDS CPU·메모리 |
-| `xtf` 핵심 업무·접속 | 설명("안녕") 교체, 드릴다운 | API 5xx 비율, 핵심 API p95, ALB unhealthy, CloudFront 5xx |
-| `pi8` 업무 흐름 | 단계마다 다음 대시보드 링크 | `xtf` 모니터 재사용(상태 위젯만) |
+| `pi8` 핵심 업무 흐름 | 단계마다 다음 대시보드 링크, 드릴다운 | API 5xx 비율, 핵심 API p95, ALB unhealthy, CloudFront 5xx |
 | `epw` 구성요소 | 드릴다운, 모니터 상태 위젯 | Deployment 가용 < 요청 지속 |
-| `5xk` 선택 API | 드릴다운만 | 없음(조사용) |
 | `9dj` 접근 제어 | 드릴다운(로그 검색) | CloudWatch 경보와 같은 조건. 알림 채널 중복은 7절에서 정함 |
 | `ihh` Kubernetes | 드릴다운, 배포 겹쳐 보기 | Ready 부족 지속, Pending 지속, 재시작 급증, NotReady 노드 |
 
@@ -142,9 +141,12 @@ FK 로 이미 막힌 관계(history→patient, history_diagnose→history, waiti
 5. 검증: 검증 job·진단서 job 을 하나씩 만들어 `emr.async_job.duration`·`publish` 가 들어오는지, `emr.integrity.violations` 7행이 오는지 확인.
 6. Datadog: 퍼센타일 켜기(UI), 대시보드 수정, 모니터 생성, JSON 보관 PR.
 
-## 7. 정할 것
+## 7. 알림과 생성 방법 (결정됨)
 
-- **알림 채널**: 지금 Datadog 알림을 받을 곳이 없다(Slack 미연결, CloudWatch 는 SNS). 모니터를 만들어도 대시보드 상태 위젯에만 보인다.
-  선택지: (a) 우선 알림 없이 만들고 채널은 나중, (b) 이메일, (c) SNS 연동.
-- **모니터 생성 방법**: Datadog MCP 로 만들면 `ai:created_with_ai` 태그가 강제로 붙어 20여 개를 UI 에서 지워야 한다.
-  대안은 모니터 정의를 gitops JSON 으로 두고 API 스크립트로 적용하는 것(Datadog APP 키 필요, 사용자가 발급해 Secrets Manager 에 넣음).
+- **알림 채널: SNS.** Datadog 모니터 메시지에 `@sns-<topic>` 을 넣어 기존 CloudWatch 경보 SNS 토픽
+  (infra `modules/60-observability/50-delivery-alarms.tf` 의 `aws_sns_topic.alarms`)으로 보낸다.
+  - Datadog Amazon SNS 통합에 토픽을 등록하고, Datadog 통합 역할(`emr-platform-prod-datadog-integration`)에
+    그 토픽의 `sns:Publish` 를 준다. 토픽이 KMS 로 암호화돼 있으면 키 정책도 필요하다. infra PR + 2인 승인 apply.
+  - `9dj` 의 조건은 CloudWatch 경보가 이미 같은 토픽으로 보낸다. Datadog 쪽은 알림 없이 상태 표시만 해 중복 알림을 막는다.
+- **생성 방법: Datadog MCP.** 모니터·대시보드 수정 모두 MCP 로 한다. MCP 가 붙이는 `ai:created_with_ai` 태그는
+  사용자가 UI 에서 지운다. 지운 뒤 JSON 을 gitops 에 보관한다(O6).
