@@ -129,7 +129,7 @@ FK 로 이미 막힌 관계(history→patient, history_diagnose→history, waiti
 | `uht` 정합성 | 4.1 교체, 4.2·4.3 위젯, 설명의 SQS·Firehose 불일치 정리 | 정합성 위반 > 0(check별), 쿼리 오류율, 커넥션 대기, RDS CPU·메모리 |
 | `pi8` 핵심 업무 흐름 | 단계마다 다음 대시보드 링크, 드릴다운 | API 5xx 비율, 핵심 API p95, ALB unhealthy, CloudFront 5xx |
 | `epw` 구성요소 | 드릴다운, 모니터 상태 위젯 | Deployment 가용 < 요청 지속 |
-| `9dj` 접근 제어 | 드릴다운(로그 검색) | CloudWatch 경보와 같은 조건. 알림 채널 중복은 7절에서 정함 |
+| `9dj` 접근 제어 | 드릴다운(로그 검색) | CloudWatch 경보와 같은 조건, 알림 없이 상태 표시만(7절) |
 | `ihh` Kubernetes | 드릴다운, 배포 겹쳐 보기 | Ready 부족 지속, Pending 지속, 재시작 급증, NotReady 노드 |
 
 ## 6. 배포 순서
@@ -139,7 +139,8 @@ FK 로 이미 막힌 관계(history→patient, history_diagnose→history, waiti
 3. RDS: 뷰·GRANT 적용(4.2), 수집 계정으로 행 수 확인.
 4. gitops PR: `sql_query/integrity` 수신기 + 쿼리 원문 + 테스트.
 5. 검증: 검증 job·진단서 job 을 하나씩 만들어 `emr.async_job.duration`·`publish` 가 들어오는지, `emr.integrity.violations` 7행이 오는지 확인.
-6. Datadog: 퍼센타일 켜기(UI), 대시보드 수정, 모니터 생성, JSON 보관 PR.
+6. infra PR: Datadog 통합 역할에 SNS 토픽 `sns:Publish`(필요하면 KMS 키 정책). 2인 승인 apply 뒤 Datadog SNS 통합에 토픽 등록.
+7. Datadog: 퍼센타일 켜기(UI), 대시보드 수정, 모니터 생성(MCP), 사용자가 AI 태그 제거, JSON 보관 PR.
 
 ## 7. 알림과 생성 방법 (결정됨)
 
