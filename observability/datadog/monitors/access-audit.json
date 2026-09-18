@@ -1,0 +1,24 @@
+[
+  {
+    "name": "[EMR prod] EKS 감사 Forbidden 급증 (표시 전용)",
+    "type": "query alert",
+    "query": "sum(last_5m):sum:emr.logs.eks_audit_forbidden{*}.as_count() > 20",
+    "message": "EKS 감사 로그 Forbidden 이 5분에 {{value}}건이다. 알림은 CloudWatch 경보가 SNS 로 보낸다 — 이 모니터는 대시보드 상태 표시용이다.\n\n- 어디서 보나: 접근 제어·감사 https://ap1.datadoghq.com/dashboard/9dj-578-xh6",
+    "tags": [
+      "dashboard:access-audit",
+      "env:prod",
+      "service:emr"
+    ]
+  },
+  {
+    "name": "[EMR prod] CloudTrail AccessDenied 급증 (표시 전용)",
+    "type": "query alert",
+    "query": "sum(last_5m):sum:emr.logs.cloud_trail_access_denied{*}.as_count() > 50",
+    "message": "CloudTrail AccessDenied 가 5분에 {{value}}건이다. 알림은 CloudWatch 경보가 SNS 로 보낸다 — 이 모니터는 대시보드 상태 표시용이라 알림 대상을 두지 않는다.\n\n- 어디서 보나: 접근 제어·감사 https://ap1.datadoghq.com/dashboard/9dj-578-xh6",
+    "tags": [
+      "dashboard:access-audit",
+      "env:prod",
+      "service:emr"
+    ]
+  }
+]

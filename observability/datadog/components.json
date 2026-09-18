@@ -1,0 +1,3755 @@
+{
+  "title": "EMR · 구성요소 상세 조사",
+  "description": "구성요소별 네이티브 메트릭·표·요청 증거. 공통 지표와 선택 API 인과를 구분합니다. 상단 시간 범위를 사용하며 No Data를 정상으로 판정하지 않습니다.",
+  "reflow_type": "fixed",
+  "template_variables": [
+    {
+      "name": "metric_api",
+      "prefix": "resource_name",
+      "available_values": [
+        "post_/api/patients/get_patient_id",
+        "post_/api/patients/search_patient/_id",
+        "get_/api/patients/get_all",
+        "post_/api/waiting/register",
+        "get_/api/waiting/get_list",
+        "put_/api/histories/_historyid_/set_diseases",
+        "put_/api/histories/_historyid_/set_diagnoses",
+        "get_/api/histories/search_history/_id",
+        "get_/api/histories/_historyid_/get_diseases",
+        "get_/api/histories/_historyid_/get_diagnoses",
+        "post_/api/histories/write_history",
+        "post_/api/radiology/upload-and-analyze",
+        "post_/api/agent/prescription/recommend",
+        "get_/api/validation-jobs/_jobid",
+        "post_/api/agent/prescription/feedback",
+        "put_/api/waiting/entry/_waitingid_/complete",
+        "post_/api/agent/document/generate",
+        "post_/api/agent/document/save",
+        "get_/api/certificate-jobs/_jobid",
+        "post_/api/user/login"
+      ],
+      "defaults": [
+        "get_/api/waiting/get_list"
+      ]
+    },
+    {
+      "name": "route",
+      "prefix": "resource_name",
+      "available_values": [
+        "POST /api/patients/get_patient_id",
+        "POST /api/patients/search_patient/{id}",
+        "GET /api/patients/get_all",
+        "POST /api/waiting/register",
+        "GET /api/waiting/get_list",
+        "PUT /api/histories/{historyId}/set_diseases",
+        "PUT /api/histories/{historyId}/set_diagnoses",
+        "GET /api/histories/search_history/{id}",
+        "GET /api/histories/{historyId}/get_diseases",
+        "GET /api/histories/{historyId}/get_diagnoses",
+        "POST /api/histories/write_history",
+        "POST /api/radiology/upload-and-analyze",
+        "POST /api/agent/prescription/recommend",
+        "GET /api/validation-jobs/{jobId}",
+        "POST /api/agent/prescription/feedback",
+        "PUT /api/waiting/entry/{waitingId}/complete",
+        "POST /api/agent/document/generate",
+        "POST /api/agent/document/save",
+        "GET /api/certificate-jobs/{jobId}",
+        "POST /api/user/login"
+      ],
+      "defaults": [
+        "GET /api/waiting/get_list"
+      ]
+    },
+    {
+      "name": "service",
+      "prefix": "service",
+      "available_values": [
+        "spring-boot"
+      ],
+      "defaults": [
+        "spring-boot"
+      ]
+    }
+  ],
+  "tabs": [
+    {
+      "id": "db134cc1-5d75-49ea-a46d-27ea6e53aac7",
+      "name": "CloudFront",
+      "widget_ids": [
+        1353126250675088
+      ]
+    },
+    {
+      "id": "6be78ca9-6566-4ebd-a949-1b442cc8553d",
+      "name": "WAF",
+      "widget_ids": [
+        986821721390198
+      ]
+    },
+    {
+      "id": "693926f6-9531-41f6-a126-3d6c776e15c6",
+      "name": "ALB",
+      "widget_ids": [
+        7647516404074348
+      ]
+    },
+    {
+      "id": "c962d3ff-a67a-4bed-a1de-9eabe2c8d4b5",
+      "name": "Frontend",
+      "widget_ids": [
+        6334839059047354
+      ]
+    },
+    {
+      "id": "47653216-0549-4d33-a3e7-f4a018386536",
+      "name": "MySQL",
+      "widget_ids": [
+        3573764475394795
+      ]
+    },
+    {
+      "id": "de316dec-1d5f-43ca-a143-1df4692c6ca6",
+      "name": "Redis",
+      "widget_ids": [
+        6325017025806480
+      ]
+    },
+    {
+      "id": "339bce3e-1aff-4912-adc7-b3b702386649",
+      "name": "Xraygraph",
+      "widget_ids": [
+        305641621729428
+      ]
+    },
+    {
+      "id": "c01a57e2-92d9-4d15-a6d4-b8e4eb4394a3",
+      "name": "파일 · EFS",
+      "widget_ids": [
+        5347970169969951
+      ]
+    },
+    {
+      "id": "40f58970-c106-466a-ab4c-fd115dffd645",
+      "name": "RabbitMQ",
+      "widget_ids": [
+        7270316018102294
+      ]
+    },
+    {
+      "id": "a3291434-02a6-4339-aa96-07bba8257f09",
+      "name": "비동기 Worker",
+      "widget_ids": [
+        8788987221984790
+      ]
+    },
+    {
+      "id": "4f20d174-4add-4b69-ac85-c95681c73c30",
+      "name": "AI · Bedrock",
+      "widget_ids": [
+        8377414883390344
+      ]
+    },
+    {
+      "id": "28938f15-7ebc-4e6a-afac-847a98f48e49",
+      "name": "외부 접근 검사",
+      "widget_ids": [
+        6244098910484355
+      ]
+    },
+    {
+      "id": "b553be42-6f09-455b-86b0-3dd4087ee2f7",
+      "name": "Spring API · 요청 조사",
+      "widget_ids": [
+        7348648073331922
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "id": 1353126250675088,
+      "definition": {
+        "background_color": "blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "CloudFront",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "color_preference": "text",
+              "count": 50,
+              "display_format": "countsAndList",
+              "hide_zero_counts": true,
+              "last_triggered_format": "relative",
+              "query": "tag:\"dashboard:components\"",
+              "show_investigation": false,
+              "show_last_triggered": true,
+              "show_priority": false,
+              "show_status": true,
+              "sort": "status,asc",
+              "start": 0,
+              "summary_type": "monitors",
+              "title": "이 화면의 모니터",
+              "type": "manage_status"
+            },
+            "layout": {
+              "height": 2,
+              "width": 12,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "배포 수",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:emr.deploy.count{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "배포(이미지 변경)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 12,
+              "x": 0,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_unit": "건",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:aws.cloudfront.requests{aws_account:987622176301,distributionid:e1ojle1utb8tn0}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "선택 기간 진입 요청",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 6,
+              "x": 0,
+              "y": 5
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_unit": "%",
+              "precision": 2,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "avg:aws.cloudfront.5xx_error_rate{aws_account:987622176301,distributionid:e1ojle1utb8tn0}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "최신 5xx율",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 6,
+              "x": 6,
+              "y": 5
+            }
+          },
+          {
+            "definition": {
+              "description": "전체 배포",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "요청 수",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:aws.cloudfront.requests{aws_account:987622176301,distributionid:e1ojle1utb8tn0}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "CloudFront 요청",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 7
+            }
+          },
+          {
+            "definition": {
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "4xx %",
+                      "formula": "a"
+                    },
+                    {
+                      "alias": "5xx %",
+                      "formula": "b"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "avg:aws.cloudfront.4xx_error_rate{aws_account:987622176301,distributionid:e1ojle1utb8tn0} by {distributionid}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "avg:aws.cloudfront.5xx_error_rate{aws_account:987622176301,distributionid:e1ojle1utb8tn0} by {distributionid}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "HTTP 오류율",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 7
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@http.method",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@http.status_code",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@duration_ms",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "message",
+                      "width": "auto"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "logs_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "env:prod service:emr-platform-prod-cloudfront",
+                    "sort": {
+                      "column": "timestamp",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "CloudFront 비식별 접근 로그",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 5,
+              "width": 12,
+              "x": 0,
+              "y": 11
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 17
+      }
+    },
+    {
+      "id": 986821721390198,
+      "definition": {
+        "background_color": "blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "WAF",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "description": "국가·디바이스 등 중복 차원 제외",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "차단",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:aws.wafv2.blocked_requests{aws_account:987622176301,webacl:emr-platform-prod-cloudfront,rule:all,!country:*,!device:*,!labelname:*,!managedrulegroup:*,!managedrulegrouprule:*}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "전체 차단 요청 · rule all",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "진단용 규칙별 추이 · 전체 합계 아님",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "차단",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:aws.wafv2.blocked_requests{aws_account:987622176301,webacl:emr-platform-prod-cloudfront,rule:*} by {rule}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "규칙별 차단",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "has_search_bar": "auto",
+              "requests": [
+                {
+                  "formulas": [
+                    {
+                      "alias": "허용 수",
+                      "formula": "a"
+                    },
+                    {
+                      "alias": "차단 수",
+                      "formula": "b"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:aws.wafv2.allowed_requests{aws_account:987622176301,webacl:emr-platform-prod-cloudfront,rule:*} by {rule}.as_count()"
+                    },
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "sum:aws.wafv2.blocked_requests{aws_account:987622176301,webacl:emr-platform-prod-cloudfront,rule:*} by {rule}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar",
+                  "sort": {
+                    "count": 20,
+                    "order_by": [
+                      {
+                        "index": 0,
+                        "order": "desc",
+                        "type": "formula"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "title": "규칙별 허용·차단",
+              "type": "query_table"
+            },
+            "layout": {
+              "height": 4,
+              "width": 12,
+              "x": 0,
+              "y": 4
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@waf.action",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@waf.rule_type",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@http.method",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "message",
+                      "width": "auto"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "logs_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "env:prod service:emr-platform-prod-waf",
+                    "sort": {
+                      "column": "timestamp",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "WAF 비식별 정책 결과",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 5,
+              "width": 12,
+              "x": 0,
+              "y": 8
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 14
+      }
+    },
+    {
+      "id": 7647516404074348,
+      "definition": {
+        "background_color": "blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "ALB",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "정상",
+                      "formula": "a"
+                    },
+                    {
+                      "alias": "비정상",
+                      "formula": "b"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:aws.applicationelb.healthy_host_count{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-c559b1b729/4451753f9c75d2da,availabilityzone:*,targetgroup:*} by {targetgroup,availabilityzone}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "sum:aws.applicationelb.un_healthy_host_count{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-c559b1b729/4451753f9c75d2da,availabilityzone:*,targetgroup:*} by {targetgroup,availabilityzone}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "정상·비정상 대상",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "로드밸런서 차원",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "ALB",
+                      "formula": "a"
+                    },
+                    {
+                      "alias": "Target",
+                      "formula": "b"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:aws.applicationelb.httpcode_elb_5xx{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-c559b1b729/4451753f9c75d2da,!availabilityzone:*,!targetgroup:*} by {loadbalancer}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "sum:aws.applicationelb.httpcode_target_5xx{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-c559b1b729/4451753f9c75d2da,!availabilityzone:*,!targetgroup:*} by {loadbalancer}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "ALB·Target HTTP 5xx",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "CloudWatch가 제공한 시점 p95",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "p95",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "avg:aws.applicationelb.target_response_time.p95{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-c559b1b729/4451753f9c75d2da,!availabilityzone:*,!targetgroup:*}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Target 응답 p95",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 4
+            }
+          },
+          {
+            "definition": {
+              "has_search_bar": "auto",
+              "requests": [
+                {
+                  "formulas": [
+                    {
+                      "alias": "정상 대상",
+                      "formula": "a"
+                    },
+                    {
+                      "alias": "비정상 대상",
+                      "formula": "b"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:aws.applicationelb.healthy_host_count{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-c559b1b729/4451753f9c75d2da,availabilityzone:*,targetgroup:*} by {targetgroup,availabilityzone}"
+                    },
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "sum:aws.applicationelb.un_healthy_host_count{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-c559b1b729/4451753f9c75d2da,availabilityzone:*,targetgroup:*} by {targetgroup,availabilityzone}"
+                    }
+                  ],
+                  "response_format": "scalar",
+                  "sort": {
+                    "count": 20,
+                    "order_by": [
+                      {
+                        "index": 0,
+                        "order": "desc",
+                        "type": "formula"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "title": "AZ·TargetGroup별 최신 상태",
+              "type": "query_table"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 4
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 9
+      }
+    },
+    {
+      "id": 6334839059047354,
+      "definition": {
+        "background_color": "blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "Frontend",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "파드 보기",
+                  "link": "/orchestration/explorer/pod?query=kube_deployment%3A{{kube_deployment.value}}"
+                }
+              ],
+              "precision": 2,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:k8s.deployment.available{kube_namespace:bitcomputer,kube_deployment:frontend,kube_cluster_name:emr-platform-prod} by {kube_deployment}.fill(null)"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "최신 Ready Pod",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "precision": 2,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:aws.applicationelb.healthy_host_count{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-c559b1b729/4451753f9c75d2da,targetgroup:targetgroup/k8s-bitcompu-bitcompu-e6b410483a/b3ef94cc9b663c2c} by {targetgroup}.fill(null)"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "최신 정상 Target",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "파드 보기",
+                  "link": "/orchestration/explorer/pod?query=kube_deployment%3A{{kube_deployment.value}}"
+                }
+              ],
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "Ready",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:k8s.deployment.available{kube_namespace:bitcomputer,kube_deployment:frontend,kube_cluster_name:emr-platform-prod} by {kube_deployment}.fill(null)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Frontend Ready Pod",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "Target",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:aws.applicationelb.healthy_host_count{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-c559b1b729/4451753f9c75d2da,targetgroup:targetgroup/k8s-bitcompu-bitcompu-e6b410483a/b3ef94cc9b663c2c} by {targetgroup}.fill(null)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Frontend 정상 Target",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "health"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "health",
+                      "query": "max:httpcheck.status{env:prod,http.url:*frontend.bitcomputer.svc.cluster.local*} by {http.status_class}.fill(null)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Frontend 내부 HTTP 검사 (1/0)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 12,
+              "x": 0,
+              "y": 6
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 11
+      }
+    },
+    {
+      "id": 3573764475394795,
+      "definition": {
+        "background_color": "blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "MySQL",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "MySQL 트레이스 보기",
+                  "link": "/apm/traces?query=env%3Aprod%20service%3Aspring-boot%20operation_name%3Amysql.query"
+                }
+              ],
+              "custom_unit": "건",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:trace.mysql.query.hits{env:prod,service:spring-boot}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "Spring 전체 · 기간 호출 수",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "MySQL 트레이스 보기",
+                  "link": "/apm/traces?query=env%3Aprod%20service%3Aspring-boot%20operation_name%3Amysql.query"
+                }
+              ],
+              "custom_unit": "s",
+              "precision": 2,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "p95:trace.mysql.query{env:prod,service:spring-boot}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "Spring 전체 · 최신 p95",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "MySQL 트레이스 보기",
+                  "link": "/apm/traces?query=env%3Aprod%20service%3Aspring-boot%20operation_name%3Amysql.query"
+                }
+              ],
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "호출 수",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:trace.mysql.query.hits{env:prod,service:spring-boot}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Spring 전체 · 호출량",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "MySQL 트레이스 보기",
+                  "link": "/apm/traces?query=env%3Aprod%20service%3Aspring-boot%20operation_name%3Amysql.query"
+                }
+              ],
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "p95",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "p95:trace.mysql.query{env:prod,service:spring-boot}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Spring 전체 · 버킷 p95",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "MySQL 트레이스 보기",
+                  "link": "/apm/traces?query=env%3Aprod%20service%3Aspring-boot%20operation_name%3Amysql.query"
+                }
+              ],
+              "description": "빈 오류 데이터는 0으로 바꾸지 않습니다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "오류 수",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:trace.mysql.query.errors{env:prod,service:spring-boot}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Spring 전체 · SQL 오류",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 5,
+              "width": 6,
+              "x": 0,
+              "y": 6
+            }
+          },
+          {
+            "definition": {
+              "description": "보관된 표본의 최소 메타데이터만 표시합니다. Span status가 OK여도 HTTP 401은 접근 거부입니다. 원문·요청/응답 본문은 표시하지 않습니다.",
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "service",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "@duration",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "@http.status_code",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "status",
+                      "width": "compact"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "trace_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "env:prod service:spring-boot operation_name:mysql.query",
+                    "sort": {
+                      "column": "@duration",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "보관된 SQL Span · 메타데이터",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 5,
+              "width": 6,
+              "x": 6,
+              "y": 6
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "read_check"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "read_check",
+                      "query": "min:emr.availability.mysql.read_success{env:prod}.fill(null)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "DB 접속·인증·SELECT 1 성공 (1/0)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 12,
+              "x": 0,
+              "y": 11
+            }
+          },
+          {
+            "definition": {
+              "description": "같은 서비스·시간대의 진단 로그입니다. Trace ID가 있는 기록만 동일 요청으로 연결됩니다.",
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "service",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "status",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "@diagnostic.code",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "trace_id",
+                      "width": "full"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "logs_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "env:prod service:spring-boot",
+                    "sort": {
+                      "column": "timestamp",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "DB 호출 서비스 · Spring 진단 로그",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 5,
+              "width": 12,
+              "x": 0,
+              "y": 15
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 21
+      }
+    },
+    {
+      "id": 6325017025806480,
+      "definition": {
+        "background_color": "blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "Redis",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "Redis 트레이스 보기",
+                  "link": "/apm/traces?query=env%3Aprod%20service%3Aspring-boot%20operation_name%3Aredis.query"
+                }
+              ],
+              "custom_unit": "건",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:trace.redis.query.hits{env:prod,service:spring-boot}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "Spring 전체 · 기간 호출 수",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "Redis 트레이스 보기",
+                  "link": "/apm/traces?query=env%3Aprod%20service%3Aspring-boot%20operation_name%3Aredis.query"
+                }
+              ],
+              "custom_unit": "s",
+              "precision": 2,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "p95:trace.redis.query{env:prod,service:spring-boot}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "Spring 전체 · 최신 p95",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "Redis 트레이스 보기",
+                  "link": "/apm/traces?query=env%3Aprod%20service%3Aspring-boot%20operation_name%3Aredis.query"
+                }
+              ],
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "호출 수",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:trace.redis.query.hits{env:prod,service:spring-boot}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Spring 전체 · 호출량",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "Redis 트레이스 보기",
+                  "link": "/apm/traces?query=env%3Aprod%20service%3Aspring-boot%20operation_name%3Aredis.query"
+                }
+              ],
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "p95",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "p95:trace.redis.query{env:prod,service:spring-boot}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Spring 전체 · 버킷 p95",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "description": "보관된 표본의 최소 메타데이터만 표시합니다. Span status가 OK여도 HTTP 401은 접근 거부입니다. 원문·요청/응답 본문은 표시하지 않습니다.",
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "service",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "@duration",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "@http.status_code",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "status",
+                      "width": "compact"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "trace_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "env:prod service:spring-boot operation_name:redis.query",
+                    "sort": {
+                      "column": "timestamp",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "보관된 Redis Span · 메타데이터",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 5,
+              "width": 12,
+              "x": 0,
+              "y": 6
+            }
+          },
+          {
+            "definition": {
+              "description": "같은 서비스·시간대의 진단 로그입니다. Trace ID가 있는 기록만 동일 요청으로 연결됩니다.",
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "service",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "status",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "@diagnostic.code",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "trace_id",
+                      "width": "full"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "logs_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "env:prod service:spring-boot",
+                    "sort": {
+                      "column": "timestamp",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "Redis 호출 서비스 · Spring 진단 로그",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 5,
+              "width": 12,
+              "x": 0,
+              "y": 11
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 17
+      }
+    },
+    {
+      "id": 305641621729428,
+      "definition": {
+        "background_color": "blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "Xraygraph",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "요청 수",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:trace.http.server.request.hits{env:prod,service:xraygraph} by {http.status_code,resource_name}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "리소스·HTTP 상태별 요청",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "p95",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "p95:trace.http.server.request{env:prod,service:xraygraph} by {resource_name}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "리소스별 버킷 p95",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "파드 보기",
+                  "link": "/orchestration/explorer/pod?query=kube_deployment%3A{{kube_deployment.value}}"
+                }
+              ],
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "Ready",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:k8s.deployment.available{kube_namespace:bitcomputer,kube_deployment:xraygraph,kube_cluster_name:emr-platform-prod} by {kube_deployment}.fill(null)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Xraygraph Ready Pod",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 5,
+              "width": 6,
+              "x": 0,
+              "y": 4
+            }
+          },
+          {
+            "definition": {
+              "description": "보관된 표본의 최소 메타데이터만 표시합니다. Span status가 OK여도 HTTP 401은 접근 거부입니다. 원문·요청/응답 본문은 표시하지 않습니다.",
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "service",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "resource_name",
+                      "width": "full"
+                    },
+                    {
+                      "field": "@duration",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "@http.status_code",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "status",
+                      "width": "compact"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "trace_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "env:prod service:xraygraph operation_name:http.server.request",
+                    "sort": {
+                      "column": "timestamp",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "Xraygraph 보관된 HTTP 요청",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 5,
+              "width": 6,
+              "x": 6,
+              "y": 4
+            }
+          },
+          {
+            "definition": {
+              "description": "같은 서비스·시간대의 진단 로그입니다. Trace ID가 있는 기록만 동일 요청으로 연결됩니다.",
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "service",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "status",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "@diagnostic.code",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "trace_id",
+                      "width": "full"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "logs_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "env:prod service:xraygraph",
+                    "sort": {
+                      "column": "timestamp",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "영상·파일 서비스 · 진단 로그",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 5,
+              "width": 12,
+              "x": 0,
+              "y": 9
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 15
+      }
+    },
+    {
+      "id": 5347970169969951,
+      "definition": {
+        "background_color": "blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "파일 · EFS",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_unit": "%",
+              "precision": 2,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:aws.efs.percent_iolimit{aws_account:987622176301,filesystemid:fs-09136b6014af0e495}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "최신 I/O 한도 사용률",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "precision": 2,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:aws.efs.client_connections{aws_account:987622176301,filesystemid:fs-09136b6014af0e495}.rollup(sum, 60).as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "최신 수집 연결 값",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "%",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:aws.efs.percent_iolimit{aws_account:987622176301,filesystemid:fs-09136b6014af0e495}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "EFS I/O 한도 사용률",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "description": "기존 수집의 60초 count 변환값 · 기간 합산하지 않음",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "수집 연결 값",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:aws.efs.client_connections{aws_account:987622176301,filesystemid:fs-09136b6014af0e495}.rollup(sum, 60).as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "EFS 클라이언트 연결",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "description": "보관된 Span 행을 클릭하면 전체 Trace와 Logs를 조사할 수 있습니다. 표본 수는 전체 요청 수와 다릅니다.",
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "service",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "resource_name",
+                      "width": "full"
+                    },
+                    {
+                      "field": "@duration",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "status",
+                      "width": "compact"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "trace_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "env:prod service:xraygraph operation_name:http.server.request resource_name:\"GET /storage\"",
+                    "sort": {
+                      "column": "timestamp",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "파일 조회 요청 · 애플리케이션 Trace",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 5,
+              "width": 12,
+              "x": 0,
+              "y": 6
+            }
+          },
+          {
+            "definition": {
+              "description": "같은 서비스·시간대의 진단 로그입니다. Trace ID가 있는 기록만 동일 요청으로 연결됩니다.",
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "service",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "status",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "@diagnostic.code",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "trace_id",
+                      "width": "full"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "logs_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "env:prod service:xraygraph",
+                    "sort": {
+                      "column": "timestamp",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "파일 조회 서비스 · 진단 로그",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 5,
+              "width": 12,
+              "x": 0,
+              "y": 11
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 17
+      }
+    },
+    {
+      "id": 7270316018102294,
+      "definition": {
+        "background_color": "blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "RabbitMQ",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 트레이스 보기",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                }
+              ],
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "Ready",
+                      "formula": "a"
+                    },
+                    {
+                      "alias": "Unacknowledged",
+                      "formula": "b"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:aws.amazonmq.message_ready_count{aws_account:987622176301,broker:emr-platform-prod-mq} by {dd_resource_key,node}.rollup(sum, 60).as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "max:aws.amazonmq.message_unacknowledged_count{aws_account:987622176301,broker:emr-platform-prod-mq} by {dd_resource_key,node}.rollup(sum, 60).as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "대기·미확인 메시지",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 트레이스 보기",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                }
+              ],
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "Consumer",
+                      "formula": "a"
+                    },
+                    {
+                      "alias": "Connection",
+                      "formula": "b"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:aws.amazonmq.consumer_count{aws_account:987622176301,broker:emr-platform-prod-mq} by {dd_resource_key,node}.rollup(sum, 60).as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "max:aws.amazonmq.connection_count{aws_account:987622176301,broker:emr-platform-prod-mq} by {dd_resource_key,node}.rollup(sum, 60).as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "소비자·연결",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 트레이스 보기",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                }
+              ],
+              "description": "발행과 처리 완료는 같은 의미가 아닙니다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "Publish",
+                      "formula": "a"
+                    },
+                    {
+                      "alias": "Process",
+                      "formula": "b"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:trace.rabbitmq.publish.hits{env:prod,service:spring-boot}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "sum:trace.rabbitmq.process.hits{env:prod,service:spring-boot}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Spring 메시지 발행·처리",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 5,
+              "width": 6,
+              "x": 0,
+              "y": 4
+            }
+          },
+          {
+            "definition": {
+              "description": "보관된 표본의 최소 메타데이터만 표시합니다. Span status가 OK여도 HTTP 401은 접근 거부입니다. 원문·요청/응답 본문은 표시하지 않습니다.",
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "service",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "@duration",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "@http.status_code",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "status",
+                      "width": "compact"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "trace_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "env:prod service:spring-boot operation_name:(rabbitmq.publish OR rabbitmq.process)",
+                    "sort": {
+                      "column": "timestamp",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "보관된 메시지 Span",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 5,
+              "width": 6,
+              "x": 6,
+              "y": 4
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_unit": "s",
+              "precision": 2,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "p95:emr.async_job.duration{env:prod,phase:total} by {job_type}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "비동기 작업 p95 소요(전체) · 종류별",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 3,
+              "width": 4,
+              "x": 0,
+              "y": 9
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_unit": "건",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:emr.async_job.redelivered{env:prod}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "재전달(redelivered) 건수",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 3,
+              "width": 4,
+              "x": 4,
+              "y": 9
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:emr.integrity.violations{env:prod}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "정합성 위반(integrity violations) 합계",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 3,
+              "width": 4,
+              "x": 8,
+              "y": 9
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 13
+      }
+    },
+    {
+      "id": 8788987221984790,
+      "definition": {
+        "background_color": "blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "비동기 Worker",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "비동기 처방 검증·진단서 대시보드",
+                  "link": "https://ap1.datadoghq.com/dashboard/8d8-qpk-meu"
+                }
+              ],
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "작업 수",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:emr.async_job.count{env:prod,aws_account:987622176301} by {job_type,job_status}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "현재 작업 수 · 종류/상태",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "비동기 처방 검증·진단서 대시보드",
+                  "link": "https://ap1.datadoghq.com/dashboard/8d8-qpk-meu"
+                }
+              ],
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "나이",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:emr.async_job.oldest_age{env:prod,aws_account:987622176301} by {job_type,job_status}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "가장 오래된 작업 나이",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "비동기 처방 검증·진단서 대시보드",
+                  "link": "https://ap1.datadoghq.com/dashboard/8d8-qpk-meu"
+                }
+              ],
+              "description": "수집 시점별 이동창",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "완료",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:emr.async_job.finished_5m{env:prod,aws_account:987622176301} by {job_type,job_status}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "최근 5분 완료 작업",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 4
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "파드 보기",
+                  "link": "/orchestration/explorer/pod?query=kube_deployment%3A{{kube_deployment.value}}"
+                }
+              ],
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "certificate-api",
+                      "formula": "a"
+                    },
+                    {
+                      "alias": "validation-agent",
+                      "formula": "b"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:k8s.deployment.available{kube_namespace:bitcomputer,kube_deployment:certificate-api,kube_cluster_name:emr-platform-prod} by {kube_deployment}.fill(null)"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "max:k8s.deployment.available{kube_namespace:bitcomputer,kube_deployment:validation-agent,kube_cluster_name:emr-platform-prod} by {kube_deployment}.fill(null)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "작업 Deployment Ready",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 4
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "비동기 처방 검증·진단서 대시보드",
+                  "link": "https://ap1.datadoghq.com/dashboard/8d8-qpk-meu"
+                }
+              ],
+              "has_search_bar": "auto",
+              "requests": [
+                {
+                  "formulas": [
+                    {
+                      "alias": "현재 작업 수",
+                      "formula": "a"
+                    },
+                    {
+                      "alias": "최장 나이",
+                      "formula": "b"
+                    },
+                    {
+                      "alias": "최근 5분 완료",
+                      "formula": "c"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:emr.async_job.count{env:prod,aws_account:987622176301} by {job_type,job_status}"
+                    },
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "max:emr.async_job.oldest_age{env:prod,aws_account:987622176301} by {job_type,job_status}"
+                    },
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "c",
+                      "query": "max:emr.async_job.finished_5m{env:prod,aws_account:987622176301} by {job_type,job_status}"
+                    }
+                  ],
+                  "response_format": "scalar",
+                  "sort": {
+                    "count": 20,
+                    "order_by": [
+                      {
+                        "index": 0,
+                        "order": "desc",
+                        "type": "formula"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "title": "최신 작업 상태",
+              "type": "query_table"
+            },
+            "layout": {
+              "height": 4,
+              "width": 12,
+              "x": 0,
+              "y": 8
+            }
+          },
+          {
+            "definition": {
+              "description": "보관된 Span 행을 클릭하면 전체 Trace와 Logs를 조사할 수 있습니다. 표본 수는 전체 요청 수와 다릅니다.",
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "service",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "resource_name",
+                      "width": "full"
+                    },
+                    {
+                      "field": "@duration",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "status",
+                      "width": "compact"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "trace_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "env:prod service:(validation-agent OR certificate-api)",
+                    "sort": {
+                      "column": "timestamp",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "Worker 처리 · 보관된 Trace",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 5,
+              "width": 12,
+              "x": 0,
+              "y": 12
+            }
+          },
+          {
+            "definition": {
+              "description": "같은 서비스·시간대의 진단 로그입니다. Trace ID가 있는 기록만 동일 요청으로 연결됩니다.",
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "service",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "status",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "@diagnostic.code",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "trace_id",
+                      "width": "full"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "logs_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "env:prod service:(validation-agent OR certificate-api)",
+                    "sort": {
+                      "column": "timestamp",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "Worker · 진단 로그",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 5,
+              "width": 12,
+              "x": 0,
+              "y": 17
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 23
+      }
+    },
+    {
+      "id": 8377414883390344,
+      "definition": {
+        "background_color": "blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "AI · Bedrock",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_unit": "건",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:aws.bedrock.invocations{aws_account:987622176301,modelid:apac.amazon.nova-pro-v1:0}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "기간 모델 호출 수",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "precision": 2,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "avg:aws.bedrock.invocation_latency{aws_account:987622176301,modelid:apac.amazon.nova-pro-v1:0}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "최신 모델 지연",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "호출 수",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:aws.bedrock.invocations{aws_account:987622176301,modelid:apac.amazon.nova-pro-v1:0}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Bedrock 호출량",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "지연",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "avg:aws.bedrock.invocation_latency{aws_account:987622176301,modelid:apac.amazon.nova-pro-v1:0}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Bedrock 호출 지연",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "description": "보관된 Span 행을 클릭하면 전체 Trace와 Logs를 조사할 수 있습니다. 표본 수는 전체 요청 수와 다릅니다.",
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "service",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "resource_name",
+                      "width": "full"
+                    },
+                    {
+                      "field": "@duration",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "status",
+                      "width": "compact"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "trace_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "env:prod service:(llm-gateway OR prescription-api OR flask-radiology)",
+                    "sort": {
+                      "column": "timestamp",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "AI 호출 서비스 · 보관된 Trace",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 5,
+              "width": 12,
+              "x": 0,
+              "y": 6
+            }
+          },
+          {
+            "definition": {
+              "description": "같은 서비스·시간대의 진단 로그입니다. Trace ID가 있는 기록만 동일 요청으로 연결됩니다.",
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "service",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "status",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "@diagnostic.code",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "trace_id",
+                      "width": "full"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "logs_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "env:prod service:(llm-gateway OR prescription-api OR flask-radiology)",
+                    "sort": {
+                      "column": "timestamp",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "AI 호출 서비스 · 진단 로그",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 5,
+              "width": 12,
+              "x": 0,
+              "y": 11
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 17
+      }
+    },
+    {
+      "id": 6244098910484355,
+      "definition": {
+        "background_color": "blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "외부 접근 검사",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "description": "상태별 검사 실행 수",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "검사 횟수",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:synthetics.test_runs{check_id:ra6-rvb-z36,run_type:scheduled} by {check_id,status}.as_count().rollup(sum, 60)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Synthetic HTTP 검사 결과",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 1
+            }
+          },
+          {
+            "definition": {
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "응답 시간",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "avg:synthetics.http.response.time{check_id:ra6-rvb-z36,run_type:scheduled} by {check_id}.fill(null)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "HTTP 응답 시간",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 1
+            }
+          },
+          {
+            "definition": {
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "DNS",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "avg:synthetics.http.dns.time{check_id:ra6-rvb-z36,run_type:scheduled} by {check_id}.fill(null)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "DNS 시간",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 5
+            }
+          },
+          {
+            "definition": {
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "TLS",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "avg:synthetics.http.ssl.time{check_id:ra6-rvb-z36,run_type:scheduled} by {check_id}.fill(null)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "TLS 시간",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 5
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "views"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "compute": {
+                        "aggregation": "count"
+                      },
+                      "data_source": "rum",
+                      "name": "views",
+                      "search": {
+                        "query": "@application.id:718c8729-a88a-4cd2-9344-676555eb43ce @type:view"
+                      }
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "브라우저 RUM · 수집된 View 수 (세션 10% 표본)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 9
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "loading"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "compute": {
+                        "aggregation": "pc95",
+                        "metric": "@view.loading_time"
+                      },
+                      "data_source": "rum",
+                      "name": "loading",
+                      "search": {
+                        "query": "@application.id:718c8729-a88a-4cd2-9344-676555eb43ce @type:view"
+                      }
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "브라우저 RUM · 페이지 로딩 p95",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 9
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@type",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@view.name",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@view.loading_time",
+                      "width": "auto"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "rum_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "@application.id:718c8729-a88a-4cd2-9344-676555eb43ce (@type:view OR @type:error)",
+                    "sort": {
+                      "column": "timestamp",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "브라우저 RUM · View / 오류 조사",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 5,
+              "width": 12,
+              "x": 0,
+              "y": 13
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 19
+      }
+    },
+    {
+      "id": 7348648073331922,
+      "definition": {
+        "background_color": "blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "Spring API · 요청 → Trace → 로그",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "선택 API의 보관된 요청 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod {{$service}} {{$route}} operation_name:http.server.request&start={{timestamp_start}}&end={{timestamp_end}}&paused=true"
+                },
+                {
+                  "label": "같은 서비스·시간대 진단 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod {{$service}}&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                }
+              ],
+              "custom_unit": "건",
+              "description": "기간 전체의 count 합계.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:trace.http.server.request.hits{env:prod,$service,$metric_api,resource_name:*/api/*,!resource_name:*/api/admin/*,!resource_name:*/api/audit/*}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "선택 기간 요청 수",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 3,
+              "x": 0,
+              "y": 1
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "선택 API의 보관된 요청 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod {{$service}} {{$route}} operation_name:http.server.request&start={{timestamp_start}}&end={{timestamp_end}}&paused=true"
+                },
+                {
+                  "label": "같은 서비스·시간대 진단 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod {{$service}}&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                }
+              ],
+              "custom_unit": "건",
+              "description": "빈 오류 시계열은 정상 판정 근거가 아닙니다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:trace.http.server.request.hits{env:prod,$service,$metric_api,resource_name:*/api/*,!resource_name:*/api/admin/*,!resource_name:*/api/audit/*,http.status_code:5*}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "선택 기간 HTTP 5xx",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 3,
+              "x": 3,
+              "y": 1
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "선택 API의 보관된 요청 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod {{$service}} {{$route}} operation_name:http.server.request&start={{timestamp_start}}&end={{timestamp_end}}&paused=true"
+                },
+                {
+                  "label": "같은 서비스·시간대 진단 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod {{$service}}&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                }
+              ],
+              "custom_unit": "건",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:trace.http.server.request.hits{env:prod,$service,$metric_api,resource_name:*/api/*,!resource_name:*/api/admin/*,!resource_name:*/api/audit/*,http.status_code:4*}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "선택 기간 HTTP 4xx",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 3,
+              "x": 6,
+              "y": 1
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "선택 API의 보관된 요청 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod {{$service}} {{$route}} operation_name:http.server.request&start={{timestamp_start}}&end={{timestamp_end}}&paused=true"
+                },
+                {
+                  "label": "같은 서비스·시간대 진단 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod {{$service}}&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                }
+              ],
+              "custom_unit": "s",
+              "description": "마지막 시간 버킷의 p95이며 기간 전체 p95가 아닙니다.",
+              "precision": 2,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "p95:trace.http.server.request{env:prod,$service,$metric_api,resource_name:*/api/*,!resource_name:*/api/admin/*,!resource_name:*/api/audit/*}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "최신 버킷 p95",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 3,
+              "x": 9,
+              "y": 1
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "선택 API의 보관된 요청 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod {{$service}} {{$route}} operation_name:http.server.request&start={{timestamp_start}}&end={{timestamp_end}}&paused=true"
+                },
+                {
+                  "label": "같은 서비스·시간대 진단 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod {{$service}}&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                }
+              ],
+              "description": "수신된 HTTP 상태별 count",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "요청 수",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:trace.http.server.request.hits{env:prod,$service,$metric_api,resource_name:*/api/*,!resource_name:*/api/admin/*,!resource_name:*/api/audit/*} by {http.status_code}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "요청 · HTTP 상태별",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 3
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "선택 API의 보관된 요청 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod {{$service}} {{$route}} operation_name:http.server.request&start={{timestamp_start}}&end={{timestamp_end}}&paused=true"
+                },
+                {
+                  "label": "같은 서비스·시간대 진단 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod {{$service}}&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                }
+              ],
+              "description": "각 시간 버킷의 p95",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "p95",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "p95:trace.http.server.request{env:prod,$service,$metric_api,resource_name:*/api/*,!resource_name:*/api/admin/*,!resource_name:*/api/audit/*}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "응답 지연 · 버킷 p95",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 3
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "선택 API의 보관된 요청 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod {{$service}} {{$route}} operation_name:http.server.request&start={{timestamp_start}}&end={{timestamp_end}}&paused=true"
+                },
+                {
+                  "label": "같은 서비스·시간대 진단 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod {{$service}}&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                }
+              ],
+              "has_search_bar": "auto",
+              "requests": [
+                {
+                  "formulas": [
+                    {
+                      "alias": "요청 수",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:trace.http.server.request.hits{env:prod,$service,$metric_api,resource_name:*/api/*,!resource_name:*/api/admin/*,!resource_name:*/api/audit/*} by {resource_name,http.status_code}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar",
+                  "sort": {
+                    "count": 20,
+                    "order_by": [
+                      {
+                        "index": 0,
+                        "order": "desc",
+                        "type": "formula"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "title": "선택 API · 상태별 기간 요청 수",
+              "type": "query_table"
+            },
+            "layout": {
+              "height": 4,
+              "width": 12,
+              "x": 0,
+              "y": 7
+            }
+          },
+          {
+            "definition": {
+              "description": "보관된 표본의 최소 메타데이터만 표시합니다. Span status가 OK여도 HTTP 401은 접근 거부입니다. 원문·요청/응답 본문은 표시하지 않습니다.",
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "service",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "resource_name",
+                      "width": "full"
+                    },
+                    {
+                      "field": "@duration",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "@http.status_code",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "status",
+                      "width": "compact"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "trace_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "env:prod $service $route operation_name:http.server.request -resource_name:*/api/admin/* -resource_name:*/api/audit/*",
+                    "sort": {
+                      "column": "@duration",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "느린 요청 · 처리 시간순",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 5,
+              "width": 6,
+              "x": 0,
+              "y": 11
+            }
+          },
+          {
+            "definition": {
+              "description": "서비스·시간대 기준 진단 로그. 행을 열어 Trace ID가 있으면 연결된 Trace로 이동합니다. 요청별 로그가 없으면 해당 Trace의 Logs는 비어 있을 수 있습니다.",
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "service",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "status",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "@diagnostic.code",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "trace_id",
+                      "width": "full"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "logs_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "env:prod $service",
+                    "sort": {
+                      "column": "timestamp",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "같은 서비스 · 진단 로그",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 5,
+              "width": 6,
+              "x": 6,
+              "y": 11
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 17
+      }
+    }
+  ]
+}

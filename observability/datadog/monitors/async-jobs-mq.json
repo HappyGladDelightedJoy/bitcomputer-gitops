@@ -1,0 +1,79 @@
+[
+  {
+    "name": "[EMR prod] MQ 소비자 없음",
+    "type": "query alert",
+    "query": "max(last_15m):sum:aws.amazonmq.consumer_count{broker:emr-platform-prod-mq} < 1",
+    "message": "RabbitMQ(emr-platform-prod-mq)에 붙은 consumer 가 없다. 요청이 쌓이기만 한다.\n\n- 어디서 보나: 비동기 처방 검증·진단서 https://ap1.datadoghq.com/dashboard/8d8-qpk-meu\n- 워커 파드(validation-agent·certificate-api)와 spring-boot 결과 리스너 로그에서 연결 오류를 본다.\n- AWS 지표라 몇 분 늦게 온다.\n\n@sns-emr-platform-prod-observability-alarms",
+    "tags": [
+      "dashboard:async-jobs-mq",
+      "env:prod",
+      "service:emr"
+    ]
+  },
+  {
+    "name": "[EMR prod] job 요청 발행 실패",
+    "type": "query alert",
+    "query": "sum(last_10m):sum:emr.async_job.publish{env:prod,outcome:failed} by {job_type}.as_count() > 0",
+    "message": "{{job_type.name}} 요청을 MQ 로 발행하지 못한 경우가 {{value}}건이다. job 행은 PENDING 으로 남는다.\n\n- 어디서 보나: https://ap1.datadoghq.com/dashboard/8d8-qpk-meu\n- MQ 브로커 상태·연결 수, spring-boot 로그 `@diagnostic.dependency:MQ`\n\n@sns-emr-platform-prod-observability-alarms",
+    "tags": [
+      "dashboard:async-jobs-mq",
+      "env:prod",
+      "service:emr"
+    ]
+  },
+  {
+    "name": "[EMR prod] 비동기 job 전체시간 p95",
+    "type": "query alert",
+    "query": "percentile(last_15m):p95:emr.async_job.duration{env:prod,phase:total} by {job_type} > 300",
+    "message": "{{job_type.name}} job 의 생성→종료 p95 가 최근 15분 {{value}}초다.\n\n- 어디서 보나: 비동기 처방 검증·진단서 https://ap1.datadoghq.com/dashboard/8d8-qpk-meu 의 \"처리시간\"\n- 대기(queue_wait)가 긴지 실행(run)이 긴지 먼저 가른다. 대기면 워커 수·MQ 적체, 실행이면 LLM 게이트웨이·Bedrock 지연(APM validation-agent·llm-gateway).\n- 퍼센타일은 버킷 근사값이다(0.5~1200s).\n\n@sns-emr-platform-prod-observability-alarms",
+    "tags": [
+      "dashboard:async-jobs-mq",
+      "env:prod",
+      "service:emr"
+    ]
+  },
+  {
+    "name": "[EMR prod] 비동기 job 실패",
+    "type": "query alert",
+    "query": "sum(last_15m):count:emr.async_job.duration{env:prod,phase:total,outcome:failed} by {job_type}.as_count() > 3",
+    "message": "{{job_type.name}} job 이 최근 15분에 {{value}}건 실패했다.\n\n- 어디서 보나: 비동기 처방 검증·진단서 https://ap1.datadoghq.com/dashboard/8d8-qpk-meu\n- 원인: 워커 로그 `env:prod service:validation-agent OR service:certificate-api @diagnostic.code:*` (오류 종류·단계), 트레이스 `operation_name:rabbitmq.process status:error`\n- 진단서 타임아웃은 outcome:timeout 으로 따로 센다.\n\n@sns-emr-platform-prod-observability-alarms",
+    "tags": [
+      "dashboard:async-jobs-mq",
+      "env:prod",
+      "service:emr"
+    ]
+  },
+  {
+    "name": "[EMR prod] 비동기 job pending 최고령",
+    "type": "query alert",
+    "query": "max(last_10m):max:emr.async_job.oldest_age{env:prod,job_status:pending} by {job_type} > 600",
+    "message": "{{job_type.name}} job 중 가장 오래 기다린 PENDING 이 {{value}}초다. 워커가 요청을 가져가지 않는다.\n\n- 어디서 보나: 비동기 처방 검증·진단서 https://ap1.datadoghq.com/dashboard/8d8-qpk-meu\n- 확인 순서: MQ consumer 수 → 워커 파드(validation-agent·certificate-api) Ready → 발행 실패(`emr.async_job.publish{outcome:failed}`)\n- 데이터가 끊기면(No Data) 수집기(otel-cluster sql_query) 또는 DB 접속 문제다.\n\n@sns-emr-platform-prod-observability-alarms",
+    "tags": [
+      "dashboard:async-jobs-mq",
+      "env:prod",
+      "service:emr"
+    ]
+  },
+  {
+    "name": "[EMR prod] 버려진 결과 메시지(중복·모르는 job)",
+    "type": "query alert",
+    "query": "sum(last_30m):sum:emr.async_job.result_ignored{env:prod} by {job_type,reason}.as_count() > 0",
+    "message": "{{job_type.name}} 결과 메시지가 {{reason.name}} 이유로 {{value}}건 버려졌다.\n\n- already_terminal: 이미 끝난 job 에 온 중복·늦은 결과(재전달과 같이 늘면 정상적인 중복 방어)\n- job_not_found: DB 에 없는 jobId — 저장 없이 발행됐거나 다른 환경 메시지\n- out_of_contract: 워커가 계약 밖 status 를 보냄 — 워커 이미지 버전 확인\n- 어디서 보나: https://ap1.datadoghq.com/dashboard/8d8-qpk-meu, 감사 로그 `@event_type:audit @reason_code:JOB_*`\n\n@sns-emr-platform-prod-observability-alarms",
+    "tags": [
+      "dashboard:async-jobs-mq",
+      "env:prod",
+      "service:emr"
+    ]
+  },
+  {
+    "name": "[EMR prod] 브로커 재전달 발생",
+    "type": "query alert",
+    "query": "sum(last_30m):sum:emr.async_job.redelivered{env:prod} by {job_type}.as_count() > 0",
+    "message": "{{job_type.name}} 요청이 최근 30분에 {{value}}번 브로커에서 다시 전달됐다. 워커가 ack 전에 끊겼다는 뜻이고 같은 작업(LLM 호출)이 다시 돈다.\n\n- 어디서 보나: 비동기 처방 검증·진단서 https://ap1.datadoghq.com/dashboard/8d8-qpk-meu 의 \"재시도·중복\"\n- 워커 파드 재시작·OOM, 하트비트 끊김(작업이 브로커 타임아웃보다 김) 을 본다.\n\n@sns-emr-platform-prod-observability-alarms",
+    "tags": [
+      "dashboard:async-jobs-mq",
+      "env:prod",
+      "service:emr"
+    ]
+  }
+]

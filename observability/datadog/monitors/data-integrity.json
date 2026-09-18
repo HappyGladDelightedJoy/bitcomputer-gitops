@@ -1,0 +1,57 @@
+[
+  {
+    "name": "[EMR prod] RDS CPU",
+    "type": "query alert",
+    "query": "avg(last_15m):max:aws.rds.cpuutilization{dbinstanceidentifier:emr-platform-prod-rds} > 85",
+    "message": "RDS emr-platform-prod-rds CPU 가 15분 평균 {{value}}% 다.\n\n- 어디서 보나: 데이터 저장·전송 정합성 https://ap1.datadoghq.com/dashboard/uht-xer-imz\n- 어떤 쿼리가 늘었는지: `trace.mysql.query.hits` by resource_name top, 정합성 수집(5분 주기) 시각과 겹치는지\n\n@sns-emr-platform-prod-observability-alarms",
+    "tags": [
+      "dashboard:data-integrity",
+      "env:prod",
+      "service:emr"
+    ]
+  },
+  {
+    "name": "[EMR prod] DB 읽기 확인 끊김",
+    "type": "query alert",
+    "query": "max(last_10m):min:emr.availability.mysql.read_success{env:prod} < 1",
+    "message": "수집기의 읽기 전용 계정으로 `SELECT 1` 이 성공하지 못한다(값 없음 = 실패).\n\n- 어디서 보나: 데이터 저장·전송 정합성 https://ap1.datadoghq.com/dashboard/uht-xer-imz\n- 확인: RDS 상태·장애 조치, otel-cluster 파드 로그의 sql_query 오류, 계정 비밀번호 교체 여부(emr scripts/observability/README.md 3절)\n\n@sns-emr-platform-prod-observability-alarms",
+    "tags": [
+      "dashboard:data-integrity",
+      "env:prod",
+      "service:emr"
+    ]
+  },
+  {
+    "name": "[EMR prod] DB 쿼리 오류율",
+    "type": "query alert",
+    "query": "sum(last_10m):sum:trace.mysql.query.errors{env:prod,service:spring-boot}.as_count() / sum:trace.mysql.query.hits{env:prod,service:spring-boot}.as_count() > 0.01",
+    "message": "spring-boot 의 MySQL 쿼리 오류율이 최근 10분 {{value}} 다.\n\n- 어디서 보나: 데이터 저장·전송 정합성 https://ap1.datadoghq.com/dashboard/uht-xer-imz (오류 많은 쿼리 top)\n- 트레이스: APM > Traces `env:prod service:spring-boot operation_name:mysql.query status:error`\n- 저장이 실패하면 정합성 검사(`emr.integrity.violations`)와 앱 규칙 거절도 같이 본다.\n\n@sns-emr-platform-prod-observability-alarms",
+    "tags": [
+      "dashboard:data-integrity",
+      "env:prod",
+      "service:emr"
+    ]
+  },
+  {
+    "name": "[EMR prod] 데이터 정합성 위반",
+    "type": "query alert",
+    "query": "max(last_15m):max:emr.integrity.violations{env:prod} by {check_name} > 0",
+    "message": "정합성 검사 {{check_name.name}} 위반이 {{value}}건이다(5분마다 DB 대조, 건수만 수집).\n\n- 어디서 보나: 데이터 저장·전송 정합성 https://ap1.datadoghq.com/dashboard/uht-xer-imz 의 \"정합성 대조\"\n- 검사 뜻과 SQL: emr `scripts/observability/create-reader.sql` 의 integrity_checks 뷰\n- 대상 행 확인은 관리자 계정으로 같은 조건을 조회한다(수집 계정은 건수만 본다).\n- No Data 20분이면 수집(otel-cluster sql_query/integrity)이나 뷰 권한 문제다.\n\n@sns-emr-platform-prod-observability-alarms",
+    "tags": [
+      "dashboard:data-integrity",
+      "env:prod",
+      "service:emr"
+    ]
+  },
+  {
+    "name": "[EMR prod] DB 커넥션 풀 대기",
+    "type": "query alert",
+    "query": "avg(last_10m):max:db.client.connections.pending_requests{env:prod,service:spring-boot} > 5",
+    "message": "spring-boot Hikari 풀에서 커넥션을 기다리는 요청이 평균 {{value}}개다.\n\n- 어디서 보나: 데이터 저장·전송 정합성 https://ap1.datadoghq.com/dashboard/uht-xer-imz (커넥션 풀)\n- 느린 쿼리가 커넥션을 오래 쥐는지(쿼리 p95 top), RDS 연결 수·CPU 를 같이 본다.\n\n@sns-emr-platform-prod-observability-alarms",
+    "tags": [
+      "dashboard:data-integrity",
+      "env:prod",
+      "service:emr"
+    ]
+  }
+]

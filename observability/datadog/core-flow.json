@@ -1,0 +1,196 @@
+{
+  "title": "EMR · 핵심 업무 흐름",
+  "description": "EMR 핵심 엄무 흐름",
+  "reflow_type": "fixed",
+  "tabs": [
+    {
+      "id": "42f7b9d2-d48d-429e-be86-520e7fc0bb79",
+      "name": "업무 흐름",
+      "widget_ids": [
+        5678122827992933,
+        8282057991691199
+      ]
+    },
+    {
+      "id": "d04977a8-f153-46d9-8bb5-f4c1e889e9fa",
+      "name": "요청 목록",
+      "widget_ids": [
+        2010547260183969
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "id": 2010547260183969,
+      "definition": {
+        "custom_links": [
+          {
+            "label": "선택 경로 · 보관된 요청 Trace",
+            "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod service:spring-boot operation_name:http.server.request resource_name:\"{{resource_name.value}}\"&start={{timestamp_start}}&end={{timestamp_end}}&paused=true"
+          }
+        ],
+        "description": "보관된 Trace 표본 집계입니다. 전체 요청 수·성공률로 해석하지 마세요. 행의 상세 링크는 선택한 원문 API 경로·시간의 Trace Explorer로 연결합니다.",
+        "requests": [
+          {
+            "formulas": [
+              {
+                "alias": "보관된 요청 수",
+                "formula": "a"
+              },
+              {
+                "alias": "표본 HTTP 5xx",
+                "formula": "b"
+              },
+              {
+                "alias": "표본 p95 (ms)",
+                "formula": "c / 1000000"
+              }
+            ],
+            "queries": [
+              {
+                "compute": {
+                  "aggregation": "count"
+                },
+                "data_source": "spans",
+                "group_by": [
+                  {
+                    "facet": "resource_name",
+                    "limit": 50
+                  }
+                ],
+                "indexes": [
+                  "*"
+                ],
+                "name": "a",
+                "search": {
+                  "query": "env:prod service:spring-boot operation_name:http.server.request resource_name:*/api/* -resource_name:*/api/admin/* -resource_name:*/api/audit/*"
+                }
+              },
+              {
+                "compute": {
+                  "aggregation": "count"
+                },
+                "data_source": "spans",
+                "group_by": [
+                  {
+                    "facet": "resource_name",
+                    "limit": 50
+                  }
+                ],
+                "indexes": [
+                  "*"
+                ],
+                "name": "b",
+                "search": {
+                  "query": "env:prod service:spring-boot operation_name:http.server.request resource_name:*/api/* -resource_name:*/api/admin/* -resource_name:*/api/audit/* @http.status_code:[500 TO 599]"
+                }
+              },
+              {
+                "compute": {
+                  "aggregation": "pc95",
+                  "metric": "@duration"
+                },
+                "data_source": "spans",
+                "group_by": [
+                  {
+                    "facet": "resource_name",
+                    "limit": 50
+                  }
+                ],
+                "indexes": [
+                  "*"
+                ],
+                "name": "c",
+                "search": {
+                  "query": "env:prod service:spring-boot operation_name:http.server.request resource_name:*/api/* -resource_name:*/api/admin/* -resource_name:*/api/audit/*"
+                }
+              }
+            ],
+            "response_format": "scalar",
+            "sort": {
+              "count": 50,
+              "order_by": [
+                {
+                  "index": 0,
+                  "order": "desc",
+                  "type": "formula"
+                }
+              ]
+            }
+          }
+        ],
+        "title": "보관된 업무 요청 · API별 표본에서 상세 조사",
+        "type": "query_table"
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 5
+      }
+    },
+    {
+      "id": 5678122827992933,
+      "definition": {
+        "app_id": "5feb2bfc-37a7-41fe-8784-bfdbadf2e858",
+        "title": "EMR · 업무 흐름 탐색",
+        "title_align": "left",
+        "title_size": "16",
+        "type": "embedded_app"
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 9
+      }
+    },
+    {
+      "id": 8282057991691199,
+      "definition": {
+        "custom_links": [
+          {
+            "label": "트레이스 보기",
+            "link": "/apm/traces?query=env%3Aprod%20service%3Aspring-boot%20resource_name%3A%22{{resource_name.value}}%22"
+          }
+        ],
+        "requests": [
+          {
+            "formulas": [
+              {
+                "formula": "a"
+              }
+            ],
+            "queries": [
+              {
+                "aggregator": "avg",
+                "data_source": "metrics",
+                "name": "a",
+                "query": "p95:trace.http.server.request{env:prod,service:spring-boot,resource_name:*/api/*} by {resource_name}"
+              }
+            ],
+            "response_format": "scalar",
+            "sort": {
+              "count": 10,
+              "order_by": [
+                {
+                  "index": 0,
+                  "order": "desc",
+                  "type": "formula"
+                }
+              ]
+            }
+          }
+        ],
+        "title": "느린 API p95 top 10",
+        "type": "toplist"
+      },
+      "layout": {
+        "x": 0,
+        "y": 9,
+        "width": 12,
+        "height": 4
+      }
+    }
+  ]
+}

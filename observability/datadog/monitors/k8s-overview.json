@@ -1,0 +1,35 @@
+[
+  {
+    "name": "[EMR prod] 컨테이너 재시작 급증",
+    "type": "query alert",
+    "query": "sum(last_15m):monotonic_diff(max:k8s.container.restarts{env:prod} by {kube_deployment}) > 3",
+    "message": "{{kube_deployment.name}} 컨테이너가 최근 15분에 {{value}}번 재시작했다.\n\n- 어디서 보나: Kubernetes Production https://ap1.datadoghq.com/dashboard/ihh-6ek-rvc\n- OOMKilled 여부: 메모리 사용/limit 비율, Warning 이벤트(`@object.reason:BackOff`)\n- 앱 오류: 로그 `env:prod kube_deployment:{{kube_deployment.name}} status:error`\n\n@sns-emr-platform-prod-observability-alarms",
+    "tags": [
+      "dashboard:k8s-overview",
+      "env:prod",
+      "service:emr"
+    ]
+  },
+  {
+    "name": "[EMR prod] 스케줄 불가 파드 지속",
+    "type": "query alert",
+    "query": "min(last_15m):max:aws.eks.scheduler_pending_pods_unschedulable{clustername:emr-platform-prod} > 0",
+    "message": "스케줄러가 배치하지 못한 파드가 15분 내내 {{value}}개 있다.\n\n- 어디서 보나: Kubernetes Production https://ap1.datadoghq.com/dashboard/ihh-6ek-rvc\n- Karpenter 가 노드를 못 만드는지(`karpenter_cloudprovider_errors_total`, nodepool limit), 요청 자원이 과한지 확인\n- 이벤트: `@k8s.resource.name:events @object.reason:FailedScheduling`\n\n@sns-emr-platform-prod-observability-alarms",
+    "tags": [
+      "dashboard:k8s-overview",
+      "env:prod",
+      "service:emr"
+    ]
+  },
+  {
+    "name": "[EMR prod] NotReady 노드",
+    "type": "query alert",
+    "query": "max(last_10m):min:k8s.node.condition_ready{env:prod} by {host} < 1",
+    "message": "노드 {{host.name}} 가 10분 내내 Ready 가 아니다.\n\n- 어디서 보나: Kubernetes Production https://ap1.datadoghq.com/dashboard/ihh-6ek-rvc\n- Karpenter 가 교체 중인지(nodeclaim 이벤트), 디스크·메모리 압박 condition 을 같이 본다.\n\n@sns-emr-platform-prod-observability-alarms",
+    "tags": [
+      "dashboard:k8s-overview",
+      "env:prod",
+      "service:emr"
+    ]
+  }
+]
