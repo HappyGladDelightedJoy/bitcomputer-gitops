@@ -1,0 +1,1404 @@
+{
+  "title": "EKS 가용성·확장",
+  "description": "파드가 뜨지 않거나 한 AZ 장애를 다른 AZ 가 받지 못하는 상황을 본다. 읽는 순서: ① 증상 → ② 파드가 뜨기까지 → ③ 자원과 AZ → ④ 변경과 수집 상태. 제목 괄호는 늦음(1분 = OTel Collector, 2~3분 = CloudWatch Metric Stream). JSON 원본: bitcomputer-gitops observability/datadog/eks-availability.json",
+  "layout_type": "ordered",
+  "reflow_type": "fixed",
+  "template_variables": [
+    {
+      "name": "ns",
+      "prefix": "kube_namespace",
+      "available_values_query": {
+        "data_source": "metrics",
+        "query": "sum:k8s.deployment.desired{kube_cluster_name:emr-platform-prod} by {kube_namespace}.rollup(sum, 3600)"
+      },
+      "defaults": [
+        "*"
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "definition": {
+        "background_color": "blue",
+        "content": "**EKS 가용성·확장** : 지키는 약속은 둘이다. **원하는 파드가 Ready 인가**, **Pending 이 오래 가지 않는가**.\n\n위에서 아래로 **① 증상 → ② 파드가 뜨기까지 → ③ 자원과 AZ → ④ 변경과 수집 상태** 순서로 읽는다. \n\n제목 괄호는 레이턴시: 1분 = OTel Collector, 2~3분 = CloudWatch Metric Stream.\n알람은 이 대시보드에서 **'Ready 부족 지속'** 하나만 낸다. Pending·OOM·재시작은 여기서만 본다. `ns` 변수는 네임스페이스를 좁힌다(노드·AZ·이벤트 칸은 클러스터 전체).",
+        "font_size": "14",
+        "has_padding": true,
+        "show_tick": false,
+        "text_align": "left",
+        "type": "note",
+        "vertical_align": "center"
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 2
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "① 증상 — 원하는 파드가 떠 있는가",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_unit": "%",
+              "description": "가용 파드 합 ÷ 원하는 파드 합. 100% 미만이면 어딘가 파드가 부족하다. 비율이라 gateway 두 대로 갈린 host 태그 중복이 상쇄된다.",
+              "precision": 1,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": "<",
+                      "palette": "white_on_red",
+                      "value": 90
+                    },
+                    {
+                      "comparator": "<",
+                      "palette": "white_on_yellow",
+                      "value": 100
+                    },
+                    {
+                      "comparator": ">=",
+                      "palette": "white_on_green",
+                      "value": 100
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "100 * avail / desired"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "avail",
+                      "query": "sum:k8s.deployment.available{kube_cluster_name:emr-platform-prod,$ns}"
+                    },
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "desired",
+                      "query": "sum:k8s.deployment.desired{kube_cluster_name:emr-platform-prod,$ns}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "Deployment 가용 비율 (1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 3,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_unit": "%",
+              "description": "Ready 노드 ÷ 스케줄돼야 할 노드. 노드가 새로 뜬 직후 잠깐 내려갈 수 있다.",
+              "precision": 1,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": "<",
+                      "palette": "white_on_red",
+                      "value": 90
+                    },
+                    {
+                      "comparator": "<",
+                      "palette": "white_on_yellow",
+                      "value": 100
+                    },
+                    {
+                      "comparator": ">=",
+                      "palette": "white_on_green",
+                      "value": 100
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "100 * ready / desired"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "ready",
+                      "query": "sum:k8s.daemonset.ready_nodes{kube_cluster_name:emr-platform-prod,$ns}"
+                    },
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "desired",
+                      "query": "sum:k8s.daemonset.desired_scheduled_nodes{kube_cluster_name:emr-platform-prod,$ns}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "DaemonSet 준비 비율 (1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 3,
+              "x": 3,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "description": "Karpenter 가 보는 Pending 파드 수. 잠깐 올라갔다 내려가는 것은 정상, 계속 남으면 ②·③ 을 본다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">=",
+                      "palette": "white_on_red",
+                      "value": 3
+                    },
+                    {
+                      "comparator": ">",
+                      "palette": "white_on_yellow",
+                      "value": 0
+                    },
+                    {
+                      "comparator": "<=",
+                      "palette": "white_on_green",
+                      "value": 0
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "default_zero(pending)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "pending",
+                      "query": "sum:karpenter_pods_state{phase:pending,namespace:$ns.value}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "Pending 파드 (1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_unit": "s",
+              "description": "노드에 붙지 못한 파드 중 가장 오래 기다린 시간. 60초 넘으면 노드 생성이 느리거나 막혔다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "palette": "white_on_red",
+                      "value": 300
+                    },
+                    {
+                      "comparator": ">",
+                      "palette": "white_on_yellow",
+                      "value": 60
+                    },
+                    {
+                      "comparator": "<=",
+                      "palette": "white_on_green",
+                      "value": 60
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "default_zero(unbound)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "unbound",
+                      "query": "max:karpenter_pods_unbound_time_seconds{namespace:$ns.value}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "최장 스케줄 대기 (초, 1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 8,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "description": "노드 수 − Ready 노드 수.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "palette": "white_on_red",
+                      "value": 0
+                    },
+                    {
+                      "comparator": "<=",
+                      "palette": "white_on_green",
+                      "value": 0
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "count_not_null(query1) - query2"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "query1",
+                      "query": "max:k8s.node.condition_ready{kube_cluster_name:emr-platform-prod} by {host}"
+                    },
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "query2",
+                      "query": "sum:k8s.node.condition_ready{kube_cluster_name:emr-platform-prod}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "NotReady 노드 (1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 10,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "legend_layout": "horizontal",
+              "markers": [
+                {
+                  "display_type": "ok dashed",
+                  "label": "목표 100%",
+                  "value": "y = 100"
+                }
+              ],
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "가용 %",
+                      "formula": "100 * avail / desired"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "avail",
+                      "query": "sum:k8s.deployment.available{kube_cluster_name:emr-platform-prod,$ns} by {kube_namespace}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "desired",
+                      "query": "sum:k8s.deployment.desired{kube_cluster_name:emr-platform-prod,$ns} by {kube_namespace}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Deployment 가용 비율 by 네임스페이스 (1분)",
+              "type": "timeseries",
+              "yaxis": {
+                "max": "105",
+                "min": "0"
+              }
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "description": "0 보다 큰 막대가 파드가 모자란 Deployment 다. 롤아웃 중에는 잠깐 뜬다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "부족 파드",
+                      "formula": "cutoff_min(desired - avail, 1)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "desired",
+                      "query": "max:k8s.deployment.desired{kube_cluster_name:emr-platform-prod,$ns} by {kube_namespace,kube_deployment}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "avail",
+                      "query": "max:k8s.deployment.available{kube_cluster_name:emr-platform-prod,$ns} by {kube_namespace,kube_deployment}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "배포별 부족 파드 수 (원하는 수 − 가용, 1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 2
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 2,
+        "width": 12,
+        "height": 6
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_purple",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "② 파드가 뜨기까지 — 스케줄 · 시작 · 재시작",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "description": "한 AZ 에만 Pending 이 쌓이면 그 AZ 의 용량·서브넷·볼륨(EBS 는 AZ 고정) 문제를 의심한다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "formula": "q"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q",
+                      "query": "max:karpenter_scheduler_pending_pods_by_effective_zone_count{*} by {zone}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Pending 파드 by AZ (Karpenter 판단, 1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "스케줄 대기 = 노드를 못 받음(용량·제약). 시작 대기 = 노드는 받았는데 컨테이너가 안 뜸(이미지 다운로드·볼륨 연결·probe).",
+              "legend_layout": "horizontal",
+              "markers": [
+                {
+                  "display_type": "warning dashed",
+                  "label": "60초",
+                  "value": "y = 60"
+                }
+              ],
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "스케줄 대기",
+                      "formula": "unbound"
+                    },
+                    {
+                      "alias": "시작 대기",
+                      "formula": "unstarted"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "unbound",
+                      "query": "max:karpenter_pods_unbound_time_seconds{namespace:$ns.value}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "unstarted",
+                      "query": "max:karpenter_pods_unstarted_time_seconds{namespace:$ns.value}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "최장 스케줄 대기 · 시작 대기 (초, 1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "컨트롤 플레인 지표(AWS/EKS). Karpenter 칸과 같은 방향이면 용량 문제, 여기만 오르면 nodeSelector·toleration·affinity 같은 제약을 본다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "스케줄 불가 파드",
+                      "formula": "unsched"
+                    },
+                    {
+                      "alias": "시도: 불가",
+                      "formula": "att_unsched"
+                    },
+                    {
+                      "alias": "시도: 오류",
+                      "formula": "att_err"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "unsched",
+                      "query": "max:aws.eks.scheduler_pending_pods_unschedulable{clustername:emr-platform-prod}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "att_unsched",
+                      "query": "sum:aws.eks.scheduler_schedule_attempts_unschedulable{clustername:emr-platform-prod}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "att_err",
+                      "query": "sum:aws.eks.scheduler_schedule_attempts_error{clustername:emr-platform-prod}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "EKS 스케줄러: 스케줄 불가 파드 · 시도 결과 (2~3분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 3
+            }
+          },
+          {
+            "definition": {
+              "description": "누적 재시작 수의 증가분. OOM 의심은 오른쪽 표의 메모리 사용률과 함께 본다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "재시작",
+                      "formula": "monotonic_diff(r)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "r",
+                      "query": "max:k8s.container.restarts{kube_cluster_name:emr-platform-prod,$ns} by {kube_namespace,pod_name}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "컨테이너 재시작 증가 by 파드 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 3
+            }
+          },
+          {
+            "definition": {
+              "description": "working set ÷ limit. 90% 를 넘고 재시작이 늘면 OOMKilled 를 의심한다.",
+              "requests": [
+                {
+                  "formulas": [
+                    {
+                      "alias": "메모리 사용률 %",
+                      "conditional_formats": [
+                        {
+                          "comparator": ">",
+                          "palette": "white_on_red",
+                          "value": 90
+                        },
+                        {
+                          "comparator": ">",
+                          "palette": "white_on_yellow",
+                          "value": 75
+                        }
+                      ],
+                      "formula": "100 * ws / lim"
+                    },
+                    {
+                      "alias": "누적 재시작",
+                      "formula": "rs"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "ws",
+                      "query": "max:container.memory.working_set{kube_cluster_name:emr-platform-prod,$ns} by {kube_namespace,pod_name,kube_container_name}"
+                    },
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "lim",
+                      "query": "max:k8s.container.memory_limit{kube_cluster_name:emr-platform-prod,$ns} by {kube_namespace,pod_name,kube_container_name}"
+                    },
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "rs",
+                      "query": "max:k8s.container.restarts{kube_cluster_name:emr-platform-prod,$ns} by {kube_namespace,pod_name,kube_container_name}"
+                    }
+                  ],
+                  "response_format": "scalar",
+                  "sort": {
+                    "count": 15,
+                    "order_by": [
+                      {
+                        "index": 0,
+                        "order": "desc",
+                        "type": "formula"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "title": "메모리 한계 대비 사용률 · 누적 재시작 (OOM 위험, 1분)",
+              "type": "query_table"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 6
+            }
+          },
+          {
+            "definition": {
+              "description": "현재 선이 최대 선에 붙으면 HPA 상한에 닿은 것이다. HPA 이름 태그는 수집되지 않아 네임스페이스 단위로 본다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "현재",
+                      "formula": "cur"
+                    },
+                    {
+                      "alias": "최대",
+                      "formula": "mx"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "cur",
+                      "query": "max:k8s.hpa.current_replicas{kube_cluster_name:emr-platform-prod,$ns} by {kube_namespace}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "mx",
+                      "query": "max:k8s.hpa.max_replicas{kube_cluster_name:emr-platform-prod,$ns} by {kube_namespace}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "HPA 현재 · 최대 레플리카 by 네임스페이스 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 6
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 8,
+        "width": 12,
+        "height": 1
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_green",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "③ 자원과 AZ — 받을 자리가 있는가",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "description": "한 AZ 가 빠졌을 때 나머지 AZ 로 옮겨 가는지 본다. 파드가 한 AZ 에 몰려 있으면 그 AZ 장애 때 한꺼번에 내려간다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "area",
+                  "formulas": [
+                    {
+                      "formula": "q"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q",
+                      "query": "sum:karpenter_pods_state{phase:running,namespace:$ns.value} by {zone}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "cool"
+                  }
+                }
+              ],
+              "show_legend": true,
+              "title": "AZ별 실행 파드 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "스케줄러가 보는 빈자리. 요청 %가 높은 노드만 남으면 새 파드는 새 노드를 기다린다. nodepool 이 N/A 면 eksctl system 노드그룹이다.",
+              "requests": [
+                {
+                  "formulas": [
+                    {
+                      "alias": "CPU 요청 %",
+                      "conditional_formats": [
+                        {
+                          "comparator": ">",
+                          "palette": "white_on_red",
+                          "value": 90
+                        },
+                        {
+                          "comparator": ">",
+                          "palette": "white_on_yellow",
+                          "value": 75
+                        }
+                      ],
+                      "formula": "100 * cpu_req / cpu_alloc"
+                    },
+                    {
+                      "alias": "메모리 요청 %",
+                      "conditional_formats": [
+                        {
+                          "comparator": ">",
+                          "palette": "white_on_red",
+                          "value": 90
+                        },
+                        {
+                          "comparator": ">",
+                          "palette": "white_on_yellow",
+                          "value": 75
+                        }
+                      ],
+                      "formula": "100 * mem_req / mem_alloc"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "cpu_req",
+                      "query": "max:karpenter_nodes_total_pod_requests{resource_type:cpu} by {zone,nodepool,node_name}"
+                    },
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "cpu_alloc",
+                      "query": "max:karpenter_nodes_allocatable{resource_type:cpu} by {zone,nodepool,node_name}"
+                    },
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "mem_req",
+                      "query": "max:karpenter_nodes_total_pod_requests{resource_type:memory} by {zone,nodepool,node_name}"
+                    },
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "mem_alloc",
+                      "query": "max:karpenter_nodes_allocatable{resource_type:memory} by {zone,nodepool,node_name}"
+                    }
+                  ],
+                  "response_format": "scalar",
+                  "sort": {
+                    "count": 20,
+                    "order_by": [
+                      {
+                        "index": 0,
+                        "order": "desc",
+                        "type": "formula"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "title": "노드별 요청 ÷ 할당 가능 (AZ · nodepool, 1분)",
+              "type": "query_table"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "사용이 한도에 닿으면 Karpenter 가 더 만들지 않는다. 한도는 gitops karpenter-resources 의 NodePool limits.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "사용 vCPU",
+                      "formula": "use"
+                    },
+                    {
+                      "alias": "한도 vCPU",
+                      "formula": "lim"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "use",
+                      "query": "max:karpenter_nodepools_usage{resource_type:cpu} by {nodepool}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "lim",
+                      "query": "max:karpenter_nodepools_limit{resource_type:cpu} by {nodepool}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "nodepool CPU 사용 · 한도 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 3
+            }
+          },
+          {
+            "definition": {
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "MemoryPressure",
+                      "formula": "mem"
+                    },
+                    {
+                      "alias": "DiskPressure",
+                      "formula": "disk"
+                    },
+                    {
+                      "alias": "PIDPressure",
+                      "formula": "pid"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "mem",
+                      "query": "sum:k8s.node.condition_memory_pressure{kube_cluster_name:emr-platform-prod}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "disk",
+                      "query": "sum:k8s.node.condition_disk_pressure{kube_cluster_name:emr-platform-prod}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "pid",
+                      "query": "sum:k8s.node.condition_pid_pressure{kube_cluster_name:emr-platform-prod}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "노드 압박 조건 수: 메모리 · 디스크 · PID (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 4
+            }
+          },
+          {
+            "definition": {
+              "description": "생성이 없는데 Pending 이 계속되면 한도·오류 칸을 본다. 중단 사유 empty/underutilized 는 통합(consolidation)이다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "생성",
+                      "formula": "created"
+                    },
+                    {
+                      "alias": "종료",
+                      "formula": "terminated"
+                    },
+                    {
+                      "alias": "중단",
+                      "formula": "disrupted"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "created",
+                      "query": "sum:karpenter_nodeclaims_created_total{*}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "terminated",
+                      "query": "sum:karpenter_nodeclaims_terminated_total{*}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "disrupted",
+                      "query": "sum:karpenter_nodeclaims_disrupted_total{*} by {reason}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Karpenter 노드 생성 · 종료 · 중단 사유 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 6
+            }
+          },
+          {
+            "definition": {
+              "description": "서브넷 IP 여유는 따로 수집하지 않는다. IP·용량 부족은 여기 오류 종류로 드러난다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "formula": "e"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "e",
+                      "query": "sum:karpenter_cloudprovider_errors_total{*} by {error}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "warm"
+                  }
+                }
+              ],
+              "show_legend": true,
+              "title": "Karpenter 클라우드 오류 by 종류 (용량 · 서브넷 IP 부족 포함, 1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 7
+            }
+          },
+          {
+            "definition": {
+              "description": "SQS emr-platform-prod 는 Karpenter 인터럽션 큐다. 대기가 쌓이면 Karpenter 가 이벤트를 못 읽고 있다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "큐 대기",
+                      "formula": "vis"
+                    },
+                    {
+                      "alias": "Karpenter 수신",
+                      "formula": "recv"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "vis",
+                      "query": "max:aws.sqs.approximate_number_of_messages_visible{queuename:emr-platform-prod}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "recv",
+                      "query": "sum:karpenter_interruption_received_messages_total{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "인터럽션: 큐 대기 메시지 (2~3분) · Karpenter 수신 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 9
+            }
+          },
+          {
+            "definition": {
+              "description": "API 서버가 흔들리면 스케줄·컨트롤러 전체가 느려진다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "5xx",
+                      "formula": "s5"
+                    },
+                    {
+                      "alias": "429",
+                      "formula": "s429"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "s5",
+                      "query": "sum:aws.eks.apiserver_request_total_5xx{clustername:emr-platform-prod}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "s429",
+                      "query": "sum:aws.eks.apiserver_request_total_429{clustername:emr-platform-prod}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "warm"
+                  }
+                }
+              ],
+              "show_legend": true,
+              "title": "EKS API 서버 5xx · 429 (2~3분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 10
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 18,
+        "width": 12,
+        "height": 1
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_orange",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "④ 변경과 수집 상태",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "description": "쿠버네티스 Warning 이벤트(k8s_objects). 이미지 다운로드 실패는 Failed/ErrImagePull, 볼륨 연결 실패는 FailedMount/FailedAttachVolume 로 뜬다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "FailedScheduling",
+                      "formula": "sched"
+                    },
+                    {
+                      "alias": "이미지·BackOff",
+                      "formula": "image"
+                    },
+                    {
+                      "alias": "볼륨",
+                      "formula": "volume"
+                    },
+                    {
+                      "alias": "노드·네트워크",
+                      "formula": "node"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "compute": {
+                        "aggregation": "count"
+                      },
+                      "data_source": "logs",
+                      "indexes": [
+                        "*"
+                      ],
+                      "name": "sched",
+                      "search": {
+                        "query": "@k8s.resource.name:events @object.type:Warning @object.reason:FailedScheduling"
+                      }
+                    },
+                    {
+                      "compute": {
+                        "aggregation": "count"
+                      },
+                      "data_source": "logs",
+                      "indexes": [
+                        "*"
+                      ],
+                      "name": "image",
+                      "search": {
+                        "query": "@k8s.resource.name:events @object.type:Warning @object.reason:(Failed OR BackOff OR ErrImagePull OR ImagePullBackOff)"
+                      }
+                    },
+                    {
+                      "compute": {
+                        "aggregation": "count"
+                      },
+                      "data_source": "logs",
+                      "indexes": [
+                        "*"
+                      ],
+                      "name": "volume",
+                      "search": {
+                        "query": "@k8s.resource.name:events @object.type:Warning @object.reason:(FailedMount OR FailedAttachVolume OR ProvisioningFailed)"
+                      }
+                    },
+                    {
+                      "compute": {
+                        "aggregation": "count"
+                      },
+                      "data_source": "logs",
+                      "indexes": [
+                        "*"
+                      ],
+                      "name": "node",
+                      "search": {
+                        "query": "@k8s.resource.name:events @object.type:Warning @object.reason:(NodeNotReady OR NodeShutdown OR Evicted OR NetworkNotReady OR FailedDaemonPod)"
+                      }
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "경고 이벤트 수: 스케줄 · 이미지/BackOff · 볼륨 · 노드 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "이 선이 0 으로 떨어지면 위 칸들이 조용해도 정상이 아니다. k8s_cluster·prometheus 는 otel-cluster, kubelet_stats 는 otel-node.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "k8s_cluster",
+                      "formula": "kc"
+                    },
+                    {
+                      "alias": "prometheus(Karpenter 등)",
+                      "formula": "prom"
+                    },
+                    {
+                      "alias": "kubelet_stats",
+                      "formula": "kube"
+                    },
+                    {
+                      "alias": "보낸 지표",
+                      "formula": "sent"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "kc",
+                      "query": "sum:otelcol_receiver_accepted_metric_points{receiver:k8s_cluster}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "prom",
+                      "query": "sum:otelcol_receiver_accepted_metric_points{receiver:prometheus}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "kube",
+                      "query": "sum:otelcol_receiver_accepted_metric_points{receiver:kubelet_stats}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "sent",
+                      "query": "sum:otelcol_exporter_sent_metric_points{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "수집 상태: Collector 가 받은 지표 · 보낸 지표 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@object.reason",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@object.regarding.kind",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@object.regarding.namespace",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@object.regarding.name",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@object.note",
+                      "width": "full"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "logs_stream",
+                    "indexes": [],
+                    "query_string": "@k8s.resource.name:events @object.type:Warning"
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "경고 이벤트 최근 목록",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 4,
+              "width": 12,
+              "x": 0,
+              "y": 3
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "columns": [],
+                  "query": {
+                    "data_source": "event_stream",
+                    "event_size": "s",
+                    "query_string": "source:my_apps service:bitcomputer"
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "배포 이벤트 (DORA, 30분 주기)",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 7
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "status_line",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "content",
+                      "width": "full"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "logs_stream",
+                    "indexes": [],
+                    "query_string": "service:karpenter status:(warn OR error)"
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "Karpenter 경고 · 오류 로그 (1분)",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 7
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 19,
+        "width": 12,
+        "height": 1
+      }
+    }
+  ]
+}
