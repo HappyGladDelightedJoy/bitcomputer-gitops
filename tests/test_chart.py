@@ -192,7 +192,8 @@ INSTRUMENTED = {
     "xraygraph": "python",
 }
 OTEL_NAMES = {"HOST_IP", "POD_IP", "OTEL_SERVICE_NAME", "OTEL_EXPORTER_OTLP_ENDPOINT",
-              "OTEL_EXPORTER_OTLP_PROTOCOL", "OTEL_RESOURCE_ATTRIBUTES", "OTEL_LOGS_EXPORTER",
+              "OTEL_EXPORTER_OTLP_PROTOCOL", "OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE",
+              "OTEL_RESOURCE_ATTRIBUTES", "OTEL_LOGS_EXPORTER",
               "OTEL_PYTHON_LOG_CORRELATION", "JAVA_TOOL_OPTIONS",
               "LOGGING_STRUCTURED_FORMAT_CONSOLE", "SPRING_JPA_SHOW_SQL"}
 
@@ -301,6 +302,12 @@ class AppObservabilityEnv(unittest.TestCase):
             values = env_map(self.on, name)
             self.assertEqual(values["OTEL_EXPORTER_OTLP_ENDPOINT"]["value"], "http://$(HOST_IP):4317")
             self.assertEqual(values["OTEL_EXPORTER_OTLP_PROTOCOL"]["value"], "grpc")
+            # gateway Collector 가 replicaCount: 2 로 돌고 gRPC max_connection_age 로 커넥션이
+            # 주기적으로 옮겨 다닌다. Datadog exporter 의 cumulative→delta 변환 상태는 인스턴스별이라
+            # cumulative 로 내보내면 같은 시리즈 포인트가 두 인스턴스를 오가며 최대 2배로 이중 집계된다.
+            # 에이전트가 delta 로 내보내면 게이트웨이 인스턴스가 바뀌어도 상태를 쌓을 필요가 없어
+            # 이중 집계가 없다 - Datadog 도 delta 를 권장한다.
+            self.assertEqual(values["OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"]["value"], "delta")
             self.assertEqual(values["OTEL_LOGS_EXPORTER"]["value"], "none")
 
     def test_service_name_and_version_follow_deployment_and_tag(self):
@@ -360,8 +367,8 @@ class AppObservabilityEnv(unittest.TestCase):
         docs = render("--set", "observability.enabled=true",
                       "--set-string", "config.JAVA_TOOL_OPTIONS=-Xss1m")
         self.assertEqual(env_map(docs, "spring-boot")["JAVA_TOOL_OPTIONS"]["value"], f"{JAVA_AGENT} -Xss1m")
-        # 앱 env 에 없으면 OTel 묶음의 8번째 자리에 들어간다.
-        self.assertEqual(container_env(docs, "spring-boot")[7]["name"], "JAVA_TOOL_OPTIONS")
+        # 앱 env 에 없으면 OTel 묶음의 9번째 자리에 들어간다.
+        self.assertEqual(container_env(docs, "spring-boot")[8]["name"], "JAVA_TOOL_OPTIONS")
 
     def test_config_java_tool_options_keep_literal_dollar(self):
         # ConfigMap(envFrom) 값은 kubelet 이 펼치지 않는다. env value 로 옮길 때 $ 를 $$ 로 바꿔야 뜻이 같다.
@@ -393,6 +400,13 @@ class AppObservabilityEnv(unittest.TestCase):
                 render_with({"apps": {"spring-boot": {"env": [{"name": "SPRING_JPA_SHOW_SQL", "value": "true"}]}}},
                             "--set", "observability.enabled=true")
             self.assertIn("SPRING_JPA_SHOW_SQL", str(ctx.exception))
+        # delta temporality 도 차트가 넣는 값이라 앱이 덮어쓸 수 없다.
+        with self.subTest(name="OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"):
+            with self.assertRaises(AssertionError) as ctx:
+                render_with({"apps": {"spring-boot": {"env": [
+                    {"name": "OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE", "value": "cumulative"}]}}},
+                            "--set", "observability.enabled=true")
+            self.assertIn("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE", str(ctx.exception))
 
     def test_enabled_app_without_runtime_fails(self):
         with self.assertRaises(AssertionError) as ctx:
