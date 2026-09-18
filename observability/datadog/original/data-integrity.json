@@ -1,0 +1,1122 @@
+{
+  "title": "데이터 저장·전송 정합성 (인프라 관측)",
+  "description": "RDS·ALB·HealthLake 에서 데이터가 정상 처리되고 있는지 확인하는 대시보드. 앱 레벨(user·query) 관측은 앱 계측이 필요하며 여기 없다.",
+  "reflow_type": "fixed",
+  "widgets": [
+    {
+      "definition": {
+        "background_color": "blue",
+        "content": "**데이터 저장·전송 정합성** : 관측 대상은 세 가지다. **저장이 되고 있는가**, **큐·스트림이 밀리지 않는가**, **재시도·검증 실패가 늘고 있지 않은가**.\n\n위에서 아래로 **① 증상 → ② DB 저장·조회 → ③ 앱 요청 처리 → ④ 큐·스트림 파이프라인** 순서로 읽는다.\n\n제목 괄호는 데이터 지연: 1분 = 내부·앱 수집, 2~3분 = CloudWatch Metric Stream. 알람은 이 대시보드에서 **① 증상 임계 초과** 만 낸다.\n\n한계: RDS는 CloudWatch 특성상 쿼리 단위(SELECT·INSERT 등) 통계가 없다. 사용자·리소스 단위 정합성 검증은 앱 계측이 필요하며 별도 대시보드에서 다룬다.",
+        "font_size": "14",
+        "has_padding": true,
+        "show_tick": false,
+        "text_align": "left",
+        "type": "note",
+        "vertical_align": "center"
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 2
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "① 증상 — 파이프라인이 지금 정상인가",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "autoscale": true,
+              "description": "MySQL 서버 자체가 카운트하는 활성 커넥션. Aurora 풀 통과 후 값이라 CW 지표보다 정확. 급증하면 커넥션 누수·앱 재시작을 의심한다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "formula": "default_zero(conn)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "conn",
+                      "query": "max:mysql.net.connections{*}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "RDS 커넥션 수 (1분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_unit": "%",
+              "description": "한 인스턴스라도 지속 85% 넘으면 처리 한계에 근접. 순간 스파이크는 정상.",
+              "precision": 1,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": "<",
+                      "palette": "white_on_green",
+                      "value": 70
+                    },
+                    {
+                      "comparator": "<",
+                      "palette": "white_on_yellow",
+                      "value": 85
+                    },
+                    {
+                      "comparator": ">=",
+                      "palette": "white_on_red",
+                      "value": 85
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "default_zero(cpu)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "cpu",
+                      "query": "max:aws.rds.cpuutilization{$dbinstance}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "RDS CPU 최대 % (2~3분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 2,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_unit": "%",
+              "description": "(user_errors + server_errors) / call_count. user_errors 가 오르면 요청 형식·스키마 문제, server_errors 는 AWS 측 이슈.",
+              "precision": 2,
+              "requests": [
+                {
+                  "aggregator": "avg",
+                  "conditional_formats": [
+                    {
+                      "comparator": "<",
+                      "palette": "white_on_green",
+                      "value": 1
+                    },
+                    {
+                      "comparator": "<",
+                      "palette": "white_on_yellow",
+                      "value": 5
+                    },
+                    {
+                      "comparator": ">=",
+                      "palette": "white_on_red",
+                      "value": 5
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "100 * (default_zero(ue) + default_zero(se)) / default_zero(tot)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "ue",
+                      "query": "sum:aws.healthlake.user_errors{*}.as_count()"
+                    },
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "se",
+                      "query": "sum:aws.healthlake.server_errors{*}.as_count()"
+                    },
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "tot",
+                      "query": "sum:aws.healthlake.call_count{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "HealthLake 오류율 (2~3분)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 2,
+              "x": 10,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "ALB HTTP 요청 · MySQL SELECT · MySQL DML(insert+update+delete) 의 초당 처리량. 세 곡선이 함께 움직이면 정상, 특정 하나만 튀면 그 계층에 이상.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "ALB 요청/초",
+                      "formula": "alb"
+                    },
+                    {
+                      "alias": "MySQL SELECT/초",
+                      "formula": "sel"
+                    },
+                    {
+                      "alias": "MySQL DML/초 (I+U+D)",
+                      "formula": "ins + upd + del"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "alb",
+                      "query": "sum:aws.applicationelb.request_count{$loadbalancer}.as_rate()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "sel",
+                      "query": "sum:mysql.performance.com_select{*}.as_rate()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "ins",
+                      "query": "sum:mysql.performance.com_insert{*}.as_rate()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "upd",
+                      "query": "sum:mysql.performance.com_update{*}.as_rate()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "del",
+                      "query": "sum:mysql.performance.com_delete{*}.as_rate()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "전체 요청·쿼리 처리량 요약 (초당)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 12,
+              "x": 0,
+              "y": 2
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 2,
+        "width": 12,
+        "height": 6
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_purple",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "② DB 저장·조회 처리 (RDS · HealthLake)",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "description": "MySQL 서버 자체가 카운트하는 활성 커넥션. 한쪽 호스트만 급증하면 라우팅 불균형·특정 앱 재시작 신호.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "c"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "c",
+                      "query": "avg:mysql.net.connections{*} by {host}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "MySQL 커넥션 by 호스트 (1분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "CPU 는 % (좌축), Freeable Memory 는 bytes (우축). 한쪽만 오르면 특정 병목 유형.",
+              "legend_layout": "horizontal",
+              "markers": [
+                {
+                  "display_type": "warning dashed",
+                  "label": "CPU 85%",
+                  "value": "y = 85"
+                }
+              ],
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "CPU %",
+                      "formula": "cpu"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "cpu",
+                      "query": "avg:aws.rds.cpuutilization{$dbinstance} by {dbinstanceidentifier}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                },
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "Freeable Memory",
+                      "formula": "mem"
+                    }
+                  ],
+                  "on_right_yaxis": true,
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "mem",
+                      "query": "avg:aws.rds.freeable_memory{$dbinstance} by {dbinstanceidentifier}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "RDS CPU · Freeable Memory (2~3분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "쿼리 실패와 InnoDB 경합 신호. queries.errors 는 실행 중 오류, deadlocks 는 데드락 발생 건수, row_lock_waits 는 락 대기 발생 카운트. 지속 증가는 저장·조회 정합성이 흔들리는 강한 신호.",
+              "legend_columns": [
+                "avg",
+                "min",
+                "max",
+                "value",
+                "sum"
+              ],
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "실행 횟수/초",
+                      "formula": "err"
+                    },
+                    {
+                      "alias": "실패 쿼리/초",
+                      "formula": "dl",
+                      "style": {
+                        "palette": "dog_classic"
+                      }
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "err",
+                      "query": "sum:trace.mysql.query.hits{*} by {env}.as_rate()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "dl",
+                      "query": "sum:trace.mysql.query.errors{*} by {env}.as_rate()"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "line_type": "solid",
+                    "line_width": "normal",
+                    "palette": "dog_classic"
+                  }
+                }
+              ],
+              "show_legend": true,
+              "title": "MySQL 쿼리 히트 · 오류",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 12,
+              "x": 0,
+              "y": 3
+            }
+          },
+          {
+            "definition": {
+              "description": "successful_requests / call_count 가 100% 미만이면 요청 실패. throttled_requests 가 뜨면 rate limit 걸림.",
+              "legend_layout": "horizontal",
+              "markers": [
+                {
+                  "display_type": "ok dashed",
+                  "label": "100%",
+                  "value": "y = 100"
+                }
+              ],
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "성공률 %",
+                      "formula": "100 * default_zero(ok) / default_zero(tot)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "ok",
+                      "query": "sum:aws.healthlake.successful_requests{*}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "tot",
+                      "query": "sum:aws.healthlake.call_count{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                },
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "Throttled",
+                      "formula": "t"
+                    }
+                  ],
+                  "on_right_yaxis": true,
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "t",
+                      "query": "sum:aws.healthlake.throttled_requests{*}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "HealthLake API 성공률 · Throttle (2~3분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 6
+            }
+          },
+          {
+            "definition": {
+              "description": "p90 이 튀는데 avg 는 안정적이면 꼬리 지연. 둘 다 오르면 서비스 전반 지연.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "avg",
+                      "formula": "a"
+                    },
+                    {
+                      "alias": "p90",
+                      "formula": "p"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "avg:aws.healthlake.latency{*}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "p",
+                      "query": "avg:aws.healthlake.latency.p90{*}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "HealthLake 지연 (avg · p90, 2~3분)",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 6
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 8,
+        "width": 12,
+        "height": 10
+      }
+    },
+    {
+      "definition": {
+        "background_color": "purple",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "② RDS 인프라 상태 (스토리지·I/O·자원)",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "background_color": "white",
+              "content": "MySQL 쿼리 통계(②)가 앱 관점 저장·조회라면, 이 그룹은 그 아래 **인프라 관점**이다. 저장 공간이 고갈되거나 디스크 I/O 가 한계에 닿으면 쿼리 통계가 정상이어도 곧 저장 실패가 발생한다. CloudWatch 경유라 2~3분 지연.",
+              "font_size": "13",
+              "show_tick": false,
+              "text_align": "left",
+              "tick_edge": "left",
+              "tick_pos": "50%",
+              "type": "note"
+            },
+            "layout": {
+              "height": 1,
+              "width": 12,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "디스크 I/O 오퍼레이션 수. 프로비저닝 IOPS 한도에 닿으면 disk_queue_depth 가 함께 오른다.",
+              "legend_columns": [
+                "avg",
+                "min",
+                "max",
+                "value",
+                "sum"
+              ],
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "Read IOPS",
+                      "formula": "r"
+                    },
+                    {
+                      "alias": "Write IOPS",
+                      "formula": "w"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "r",
+                      "query": "avg:aws.rds.read_iops{$dbinstance} by {dbinstanceidentifier}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "w",
+                      "query": "avg:aws.rds.write_iops{$dbinstance} by {dbinstanceidentifier}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "time": {},
+              "title": "Read/Write IOPS by 인스턴스",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 1
+            }
+          },
+          {
+            "definition": {
+              "description": "Read/Write 지연은 초 단위 디스크 응답. 큐 깊이가 함께 커지면 스토리지 IOPS 한계 근접 신호.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "Read 지연 (초)",
+                      "formula": "rl"
+                    },
+                    {
+                      "alias": "Write 지연 (초)",
+                      "formula": "wl"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "rl",
+                      "query": "avg:aws.rds.read_latency{$dbinstance} by {dbinstanceidentifier}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "wl",
+                      "query": "avg:aws.rds.write_latency{$dbinstance} by {dbinstanceidentifier}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                },
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "큐 깊이",
+                      "formula": "q"
+                    }
+                  ],
+                  "on_right_yaxis": true,
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q",
+                      "query": "avg:aws.rds.disk_queue_depth{$dbinstance} by {dbinstanceidentifier}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "디스크 지연 · 큐 깊이 ",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 1
+            }
+          },
+          {
+            "definition": {
+              "description": "디스크에서 실제 오간 바이트. IOPS 는 정상인데 처리량이 급증하면 대량 스캔·백필을 의심.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "Read 처리량",
+                      "formula": "rt"
+                    },
+                    {
+                      "alias": "Write 처리량",
+                      "formula": "wt"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "rt",
+                      "query": "avg:aws.rds.read_throughput{$dbinstance} by {dbinstanceidentifier}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "wt",
+                      "query": "avg:aws.rds.write_throughput{$dbinstance} by {dbinstanceidentifier}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Read/Write 처리량 bytes/s",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 4
+            }
+          },
+          {
+            "definition": {
+              "description": "free_storage_space 가 우하향으로 줄면 저장 실패 임박. freeable_memory 가 바닥이면 버퍼풀 축출·스왑 증가.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "여유 저장 공간",
+                      "formula": "s"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "s",
+                      "query": "avg:aws.rds.free_storage_space{$dbinstance} by {dbinstanceidentifier}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                },
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "Freeable Memory",
+                      "formula": "m"
+                    }
+                  ],
+                  "on_right_yaxis": true,
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "m",
+                      "query": "avg:aws.rds.freeable_memory{$dbinstance} by {dbinstanceidentifier}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "여유 저장 공간 · Freeable Memory",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 4
+            }
+          },
+          {
+            "definition": {
+              "description": "CPU 는 % (좌축). swap 이 오르면 메모리 부족, 네트워크 처리량 급증은 대량 전송. 종합 자원 상태.",
+              "legend_layout": "horizontal",
+              "markers": [
+                {
+                  "display_type": "warning dashed",
+                  "label": "CPU 85%",
+                  "value": "y = 85"
+                }
+              ],
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "CPU %",
+                      "formula": "cpu"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "cpu",
+                      "query": "avg:aws.rds.cpuutilization{$dbinstance} by {dbinstanceidentifier}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                },
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "Swap",
+                      "formula": "sw"
+                    },
+                    {
+                      "alias": "Net In",
+                      "formula": "ni"
+                    },
+                    {
+                      "alias": "Net Out",
+                      "formula": "no"
+                    }
+                  ],
+                  "on_right_yaxis": true,
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "sw",
+                      "query": "avg:aws.rds.swap_usage{$dbinstance} by {dbinstanceidentifier}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "ni",
+                      "query": "avg:aws.rds.network_receive_throughput{$dbinstance} by {dbinstanceidentifier}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "no",
+                      "query": "avg:aws.rds.network_transmit_throughput{$dbinstance} by {dbinstanceidentifier}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "CPU 사용률 · Swap · 네트워크",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 12,
+              "x": 0,
+              "y": 7
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 18,
+        "width": 12,
+        "height": 11
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_green",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "③ 앱 요청 처리 (ALB)",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "description": "loadbalancer 별 초당 요청 수. 한쪽만 급증하면 트래픽 라우팅 편중.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "r"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "r",
+                      "query": "sum:aws.applicationelb.request_count{$loadbalancer} by {loadbalancer}.as_rate()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "ALB 요청량 by loadbalancer",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "p95 가 지속 1초 넘으면 앱 처리에서 병목. p99 만 튀면 꼬리 지연.",
+              "legend_layout": "horizontal",
+              "markers": [
+                {
+                  "display_type": "warning dashed",
+                  "label": "1초",
+                  "value": "y = 1"
+                }
+              ],
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "p50",
+                      "formula": "p50"
+                    },
+                    {
+                      "alias": "p95",
+                      "formula": "p95"
+                    },
+                    {
+                      "alias": "p99",
+                      "formula": "p99"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "p50",
+                      "query": "avg:aws.applicationelb.target_response_time.p50{$loadbalancer}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "p95",
+                      "query": "avg:aws.applicationelb.target_response_time.p95{$loadbalancer}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "p99",
+                      "query": "avg:aws.applicationelb.target_response_time.p99{$loadbalancer}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "ALB 응답시간 백분위",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "target_2xx 는 정상, target_4xx 는 앱 4xx (401/403/404 등), elb_4xx 는 ELB 자체 4xx (인증 실패·타임아웃). target_4xx 만 오르면 앱, elb_4xx 만 오르면 인증·프론트 이슈.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "target 2xx",
+                      "formula": "t2"
+                    },
+                    {
+                      "alias": "target 3xx",
+                      "formula": "t3"
+                    },
+                    {
+                      "alias": "target 4xx",
+                      "formula": "t4"
+                    },
+                    {
+                      "alias": "elb 4xx",
+                      "formula": "e4"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "t2",
+                      "query": "sum:aws.applicationelb.httpcode_target_2xx{$loadbalancer}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "t3",
+                      "query": "sum:aws.applicationelb.httpcode_target_3xx{$loadbalancer}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "t4",
+                      "query": "sum:aws.applicationelb.httpcode_target_4xx{$loadbalancer}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "e4",
+                      "query": "sum:aws.applicationelb.httpcode_elb_4xx{$loadbalancer}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "ALB 응답 코드 분포",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 3
+            }
+          },
+          {
+            "definition": {
+              "description": "unhealthy 가 지속되면 배포·헬스체크·앱 크래시를 의심.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "Healthy",
+                      "formula": "h"
+                    },
+                    {
+                      "alias": "Unhealthy",
+                      "formula": "u"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "h",
+                      "query": "avg:aws.applicationelb.healthy_host_count{$loadbalancer} by {targetgroup}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "u",
+                      "query": "avg:aws.applicationelb.un_healthy_host_count{$loadbalancer} by {targetgroup}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "ALB 타겟 헬스",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 3
+            }
+          },
+          {
+            "definition": {
+              "description": "회색 밴드가 정상 범위. 밴드 밖으로 튀면 이상 신호.",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "anomalies(query1, \"basic\", 2)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "query1",
+                      "query": "avg:aws.applicationelb.target_response_time.p95{$loadbalancer}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": false,
+              "title": "ALB p95 응답시간 이상치 탐지",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 12,
+              "x": 0,
+              "y": 6
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 29,
+        "width": 12,
+        "height": 10
+      }
+    }
+  ],
+  "template_variables": [
+    {
+      "name": "dbinstance",
+      "prefix": "dbinstanceidentifier",
+      "defaults": [
+        "*"
+      ]
+    },
+    {
+      "name": "loadbalancer",
+      "prefix": "loadbalancer",
+      "defaults": [
+        "*"
+      ]
+    },
+    {
+      "name": "queuename",
+      "prefix": "queuename",
+      "defaults": [
+        "*"
+      ]
+    },
+    {
+      "name": "deliverystream",
+      "prefix": "deliverystreamname",
+      "defaults": [
+        "*"
+      ]
+    }
+  ]
+}

@@ -18,6 +18,16 @@
 k8s.pod.ip 는 노드 Collector k8s_attributes 의 1순위 연결 키다. hostPort 를 거친
 연결의 원본 IP 가 파드 IP 라는 보장이 없어, 앱이 자기 IP 를 직접 싣는다.
 
+**OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE 는 delta 로 고정한다.** 게이트웨이
+Collector(envs/prod/observability/gateway-values.yaml)는 replicaCount: 2 로 떠 있고
+gRPC max_connection_age 로 커넥션을 주기적으로 다른 레플리카로 옮긴다. Datadog
+exporter 의 cumulative→delta 변환 상태는 인스턴스별로 따로 쌓이므로, 에이전트가
+기본값인 cumulative 로 내보내면 같은 시리즈의 포인트가 두 레플리카를 오가며 최대
+2배까지 이중 집계된다. 에이전트가 애초에 delta 로 내보내면 게이트웨이 쪽에
+누적 상태가 필요 없어 어느 레플리카로 가든 문제가 없다 - Datadog 도 OTel 계측에는
+delta 를 권장한다. python 앱은 아직 OTel 메트릭을 내지 않아 효과가 없지만, 값을
+넣어도 해가 없고 공용 OTel 묶음이라 java/python 분기 전에 넣는 편이 더 간단하다.
+
 **JAVA_TOOL_OPTIONS 는 합친다.** env 는 envFrom(ConfigMap)보다 우선이라 그냥
 넣으면 기존 옵션이 사라진다. 어느 값을 고르는지는 평소와 같고(apps.<name>.env
 값, 없으면 config.JAVA_TOOL_OPTIONS), 목록 안 위치와 $(VAR) 해석도 켜기 전과
@@ -48,7 +58,7 @@ java runtime 은 spring-boot(apps/api) 하나다. 스위치를 켜면 JSON 로�
 {{- fail (printf "apps.%s.observability.runtime 은 java 또는 python 이어야 한다(지금: %q)" $name $runtime) -}}
 {{- end -}}
 {{- $environment := required "observability.environment 가 비었다" $global.environment -}}
-{{- $reserved := list "HOST_IP" "POD_IP" "OTEL_SERVICE_NAME" "OTEL_EXPORTER_OTLP_ENDPOINT" "OTEL_EXPORTER_OTLP_PROTOCOL" "OTEL_RESOURCE_ATTRIBUTES" "OTEL_LOGS_EXPORTER" "OTEL_PYTHON_LOG_CORRELATION" "LOGGING_STRUCTURED_FORMAT_CONSOLE" "SPRING_JPA_SHOW_SQL" -}}
+{{- $reserved := list "HOST_IP" "POD_IP" "OTEL_SERVICE_NAME" "OTEL_EXPORTER_OTLP_ENDPOINT" "OTEL_EXPORTER_OTLP_PROTOCOL" "OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE" "OTEL_RESOURCE_ATTRIBUTES" "OTEL_LOGS_EXPORTER" "OTEL_PYTHON_LOG_CORRELATION" "LOGGING_STRUCTURED_FORMAT_CONSOLE" "SPRING_JPA_SHOW_SQL" -}}
 {{- $agent := printf "-javaagent:%s" $global.javaAgentPath -}}
 {{- $appJavaOpts := false -}}
 {{- $rest := list -}}
@@ -72,6 +82,9 @@ java runtime 은 spring-boot(apps/api) 하나다. 스위치를 켜면 JSON 로�
 {{- $out = append $out (dict "name" "OTEL_SERVICE_NAME" "value" ($otel.serviceName | default $name)) -}}
 {{- $out = append $out (dict "name" "OTEL_EXPORTER_OTLP_ENDPOINT" "value" (printf "http://$(HOST_IP):%d" ($global.otlpPort | int))) -}}
 {{- $out = append $out (dict "name" "OTEL_EXPORTER_OTLP_PROTOCOL" "value" "grpc") -}}
+{{- /* 게이트웨이 2대 + 커넥션 로테이션 조합에서 cumulative→delta 상태가 인스턴스별로
+     갈라져 이중 집계되는 것을 막는다. 위 doc 주석 참고. */ -}}
+{{- $out = append $out (dict "name" "OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE" "value" "delta") -}}
 {{- $out = append $out (dict "name" "OTEL_RESOURCE_ATTRIBUTES" "value" (printf "deployment.environment=%s,service.version=%s,k8s.pod.ip=$(POD_IP)" $environment $tag)) -}}
 {{- $out = append $out (dict "name" "OTEL_LOGS_EXPORTER" "value" "none") -}}
 {{- if eq $runtime "java" -}}

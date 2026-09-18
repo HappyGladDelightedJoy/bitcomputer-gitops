@@ -63,7 +63,8 @@ class BrowserRumRuntime(unittest.TestCase):
             return render("-f", str(path))
 
     def test_disabled_default_does_not_inject_browser_settings(self):
-        for doc in render():
+        # envs/prod 는 RUM 을 켰다(1b751ad). 끈 상태를 prod 값에 기대지 않고 직접 끈다.
+        for doc in render("--set", "observability.rum.enabled=false"):
             if doc["kind"] != "Deployment":
                 continue
             for container in doc["spec"]["template"]["spec"]["containers"]:

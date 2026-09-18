@@ -16,3 +16,18 @@ Datadog UI 에서 만든 대시보드를 JSON 으로 내보내 보관한다. Arg
 ## 되살리기
 
 Datadog → Dashboards → New Dashboard → 설정 → Import dashboard JSON 에 파일 내용을 붙여 넣는다.
+
+## 팀 대시보드 원본 (2026-09-18)
+
+관측 변경을 적용하기 전, AP1 사이트에 있던 팀 대시보드 6개의 원본 정의를 `original/` 아래에 그대로 보관한다. 대시보드 id·url·위젯 id·태그는 위 규칙과 동일하게 뺐다.
+
+| 파일 | 대시보드 id | 제목 |
+|---|---|---|
+| `original/core-flow.json` | `pi8-sdw-j8b` | EMR · 핵심 업무 흐름 |
+| `original/async-jobs-mq.json` | `8d8-qpk-meu` | [EMR Prod] 비동기 처방 검증·진단서 생성 · 운영 개요 |
+| `original/data-integrity.json` | `uht-xer-imz` | 데이터 저장·전송 정합성 (인프라 관측) |
+| `original/components.json` | `epw-mvs-y48` | EMR · 구성요소 상세 조사 |
+| `original/access-audit.json` | `9dj-578-xh6` | 접근 제어·감사 (CloudTrail · EKS Audit · KMS) |
+| `original/k8s-overview.json` | `ihh-6ek-rvc` | Kubernetes Production |
+
+이후 실제 반영된 버전은 `observability/datadog/<slug>.json` 으로 별도 저장한다.

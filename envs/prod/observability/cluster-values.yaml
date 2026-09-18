@@ -339,6 +339,35 @@ alternateConfig:
               value_type: int
               unit: "{job}"
 
+    # 정합성 대조(emr scripts/observability/create-reader.sql 의 integrity_checks 뷰). 위반 건수만 온다.
+    # 테이블 전체를 훑는 집계라 5분마다. SQL 은 validate-queries.sql 4번과 글자까지 같다.
+    sql_query/integrity:
+      driver: mysql
+      host: ${env:OTEL_DB_HOST}
+      port: 3306
+      database: emr_observability
+      username: ${env:OTEL_DB_USERNAME}
+      password: ${env:OTEL_DB_PASSWORD}
+      additional_params:
+        tls: "true"
+        timeout: 5s
+        readTimeout: 15s
+      collection_interval: 300s
+      timeout: 30s
+      max_open_conn: 1
+      queries:
+        - sql: |
+            SELECT check_name, violation_count
+            FROM emr_observability.integrity_checks
+            ORDER BY check_name
+          metrics:
+            - metric_name: emr.integrity.violations
+              value_column: violation_count
+              attribute_columns: [check_name]
+              data_type: gauge
+              value_type: int
+              unit: "{row}"
+
   processors:
     # 실패 때 status_code 가 빠지므로 모든 status 에서 제거한다. 성공·실패가 같은
     # URL+status_class 시계열을 갱신해야 지난 성공값이 별도 시계열에 남지 않는다.
@@ -406,7 +435,7 @@ alternateConfig:
       - health_check
     pipelines:
       metrics:
-        receivers: [k8s_cluster, prometheus, sql_query, http_check/internal_availability]
+        receivers: [k8s_cluster, prometheus, sql_query, sql_query/integrity, http_check/internal_availability]
         processors: [memory_limiter, resource/cluster, transform/http_availability, batch]
         exporters: [otlp_grpc/gateway]
       logs:
