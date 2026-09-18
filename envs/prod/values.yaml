@@ -11,6 +11,12 @@ observability:
   # argocd/platform-otel-node.yaml과 함께 적용한다. 확인·롤백 절차는
   # docs/observability-activation.md. 앱 로그는 SDK 대신 file_log로 수집한다.
   enabled: true
+  # Public browser client token; never an API/application key. Replay remains off in the image.
+  rum:
+    enabled: true
+    applicationId: "718c8729-a88a-4cd2-9344-676555eb43ce"
+    clientToken: "pub36fa48fab27cdcc8a7f013699f85fd43"
+    site: "ap1.datadoghq.com"
 
 config:
   # 테라폼 output rds_address
