@@ -280,6 +280,8 @@ class ClusterContract(_Rendered):
         keys = {d["secretKey"] for d in external["spec"]["data"]} | set(config["data"])
         used = set(re.findall(r"\$\{env:([A-Z_]+)\}", yaml.safe_dump(sql_query_config)))
         self.assertEqual(used, keys)   # {OTEL_DB_HOST, OTEL_DB_USERNAME, OTEL_DB_PASSWORD}
+        used_integrity = set(re.findall(r"\$\{env:([A-Z_]+)\}", yaml.safe_dump(self.config["cluster"]["receivers"]["sql_query/integrity"])))
+        self.assertEqual(used_integrity, keys)
         ca = load("platform/observability/rds-ca.yaml")
         volumes = {v["name"]: v for v in deployment["spec"]["template"]["spec"]["volumes"]}
         self.assertEqual(volumes["rds-ca"]["configMap"]["name"], ca["metadata"]["name"])
@@ -300,6 +302,25 @@ class ClusterContract(_Rendered):
             self.assertNotIn("bitcomputer.", query["sql"])
         self.assertEqual([m["metric_name"] for q in sql_query_config["queries"] for m in q["metrics"]],
                          ["emr.availability.mysql.read_success", "emr.async_job.count", "emr.async_job.oldest_age", "emr.async_job.finished_5m"])
+
+    def test_integrity_receiver_reads_only_the_integrity_view(self):
+        receivers = self.config["cluster"]["receivers"]
+        integrity = receivers["sql_query/integrity"]
+        base = receivers["sql_query"]
+        # 접속은 기존 읽기 계정 그대로. 주기만 5분이다.
+        for key in ("driver", "host", "port", "database", "username", "password", "additional_params"):
+            self.assertEqual(integrity[key], base[key], key)
+        self.assertEqual(integrity["collection_interval"], "300s")
+        self.assertEqual(integrity["max_open_conn"], 1)
+        [query] = integrity["queries"]
+        self.assertEqual(query["sql"].strip(),
+                         "SELECT check_name, violation_count\nFROM emr_observability.integrity_checks\nORDER BY check_name")
+        [metric] = query["metrics"]
+        self.assertEqual(metric["metric_name"], "emr.integrity.violations")
+        self.assertEqual(metric["value_column"], "violation_count")
+        self.assertEqual(metric["attribute_columns"], ["check_name"])
+        self.assertEqual(metric["data_type"], "gauge")
+        self.assertIn("sql_query/integrity", self.config["cluster"]["service"]["pipelines"]["metrics"]["receivers"])
 
 
 class ComponentNames(_Rendered):
