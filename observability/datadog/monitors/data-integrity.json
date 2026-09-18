@@ -8,7 +8,15 @@
       "dashboard:data-integrity",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 85,
+        "warning": 70
+      },
+      "notify_no_data": false,
+      "require_full_window": false
+    }
   },
   {
     "name": "[EMR prod] DB 읽기 확인 끊김",
@@ -19,7 +27,15 @@
       "dashboard:data-integrity",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 1
+      },
+      "notify_no_data": true,
+      "require_full_window": false,
+      "no_data_timeframe": 10
+    }
   },
   {
     "name": "[EMR prod] DB 쿼리 오류율",
@@ -30,7 +46,15 @@
       "dashboard:data-integrity",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 0.01,
+        "warning": 0.005
+      },
+      "notify_no_data": false,
+      "require_full_window": false
+    }
   },
   {
     "name": "[EMR prod] 데이터 정합성 위반",
@@ -41,7 +65,15 @@
       "dashboard:data-integrity",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 0
+      },
+      "notify_no_data": true,
+      "require_full_window": false,
+      "no_data_timeframe": 20
+    }
   },
   {
     "name": "[EMR prod] DB 커넥션 풀 대기",
@@ -52,6 +84,14 @@
       "dashboard:data-integrity",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 5,
+        "warning": 1
+      },
+      "notify_no_data": false,
+      "require_full_window": false
+    }
   }
 ]

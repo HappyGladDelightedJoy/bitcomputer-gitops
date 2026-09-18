@@ -8,7 +8,14 @@
       "dashboard:k8s-overview",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 3
+      },
+      "notify_no_data": false,
+      "require_full_window": false
+    }
   },
   {
     "name": "[EMR prod] 스케줄 불가 파드 지속",
@@ -19,7 +26,14 @@
       "dashboard:k8s-overview",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 0
+      },
+      "notify_no_data": false,
+      "require_full_window": true
+    }
   },
   {
     "name": "[EMR prod] NotReady 노드",
@@ -30,6 +44,13 @@
       "dashboard:k8s-overview",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 1
+      },
+      "notify_no_data": false,
+      "require_full_window": true
+    }
   }
 ]

@@ -49,7 +49,7 @@ Datadog → Dashboards → New Dashboard → 설정 → Import dashboard JSON �
 
 ## 모니터 (2026-09-18)
 
-`[EMR prod]` 로 시작하는 모니터 22개(Synthetics 제외)를 대시보드 slug 별로 `monitors/<slug>.json` 에 보관한다. 각 원소는 `{name, type, query, message, tags}` 다. `id`·`creator`·`created_at`·`status`·`overall_state`·`ai:*` 태그는 뺐다. **`options`(임계값·평가 구간·no data 처리 등)는 검색 응답에 포함되지 않아 여기 없다 — 필요하면 Datadog UI 에서 확인한다.**
+`[EMR prod]` 로 시작하는 모니터 22개(Synthetics 제외)를 대시보드 slug 별로 `monitors/<slug>.json` 에 보관한다. 각 원소는 `{name, type, query, message, tags, options}` 다. `id`·`creator`·`created_at`·`status`·`overall_state`·`ai:*` 태그는 뺐다. `options`(임계값·no data·full window)는 생성할 때 넣은 값이다. UI 에서 바꾸면 이 파일도 같이 고친다.
 
 | 파일 | 모니터 | 알림 대상 |
 |---|---|---|

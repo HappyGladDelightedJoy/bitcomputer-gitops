@@ -8,7 +8,15 @@
       "dashboard:async-jobs-mq",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 1
+      },
+      "notify_no_data": true,
+      "require_full_window": false,
+      "no_data_timeframe": 30
+    }
   },
   {
     "name": "[EMR prod] job 요청 발행 실패",
@@ -19,7 +27,14 @@
       "dashboard:async-jobs-mq",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 0
+      },
+      "notify_no_data": false,
+      "require_full_window": false
+    }
   },
   {
     "name": "[EMR prod] 비동기 job 전체시간 p95",
@@ -30,7 +45,15 @@
       "dashboard:async-jobs-mq",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 300,
+        "warning": 120
+      },
+      "notify_no_data": false,
+      "require_full_window": false
+    }
   },
   {
     "name": "[EMR prod] 비동기 job 실패",
@@ -41,7 +64,15 @@
       "dashboard:async-jobs-mq",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 3,
+        "warning": 1
+      },
+      "notify_no_data": false,
+      "require_full_window": false
+    }
   },
   {
     "name": "[EMR prod] 비동기 job pending 최고령",
@@ -52,7 +83,16 @@
       "dashboard:async-jobs-mq",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 600,
+        "warning": 300
+      },
+      "notify_no_data": true,
+      "require_full_window": false,
+      "no_data_timeframe": 20
+    }
   },
   {
     "name": "[EMR prod] 버려진 결과 메시지(중복·모르는 job)",
@@ -63,7 +103,14 @@
       "dashboard:async-jobs-mq",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 0
+      },
+      "notify_no_data": false,
+      "require_full_window": false
+    }
   },
   {
     "name": "[EMR prod] 브로커 재전달 발생",
@@ -74,6 +121,13 @@
       "dashboard:async-jobs-mq",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 0
+      },
+      "notify_no_data": false,
+      "require_full_window": false
+    }
   }
 ]

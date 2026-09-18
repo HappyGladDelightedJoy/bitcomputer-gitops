@@ -8,7 +8,15 @@
       "dashboard:core-flow",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 5,
+        "warning": 1
+      },
+      "notify_no_data": false,
+      "require_full_window": false
+    }
   },
   {
     "name": "[EMR prod] 핵심 API 5xx 비율",
@@ -19,7 +27,15 @@
       "dashboard:core-flow",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 0.05,
+        "warning": 0.02
+      },
+      "notify_no_data": false,
+      "require_full_window": false
+    }
   },
   {
     "name": "[EMR prod] ALB 비정상 대상",
@@ -30,7 +46,14 @@
       "dashboard:core-flow",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 0
+      },
+      "notify_no_data": false,
+      "require_full_window": false
+    }
   },
   {
     "name": "[EMR prod] 핵심 API p95 지연",
@@ -41,6 +64,14 @@
       "dashboard:core-flow",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 2,
+        "warning": 1
+      },
+      "notify_no_data": false,
+      "require_full_window": false
+    }
   }
 ]

@@ -9,6 +9,13 @@
       "dashboard:k8s-overview",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 0
+      },
+      "notify_no_data": false,
+      "require_full_window": true
+    }
   }
 ]

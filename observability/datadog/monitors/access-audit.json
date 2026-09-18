@@ -8,7 +8,14 @@
       "dashboard:access-audit",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 20
+      },
+      "notify_no_data": false,
+      "require_full_window": false
+    }
   },
   {
     "name": "[EMR prod] CloudTrail AccessDenied 급증 (표시 전용)",
@@ -19,6 +26,13 @@
       "dashboard:access-audit",
       "env:prod",
       "service:emr"
-    ]
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 50
+      },
+      "notify_no_data": false,
+      "require_full_window": false
+    }
   }
 ]
