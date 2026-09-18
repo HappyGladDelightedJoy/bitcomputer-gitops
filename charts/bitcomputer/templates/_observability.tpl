@@ -7,8 +7,8 @@
   root  최상위 컨텍스트($)
 
 **observability.enabled(전역)와 apps.<name>.observability.enabled 가 둘 다 true
-일 때만 OTel 변수를 넣는다.** 하나라도 false 면 apps.<name>.env 를 그대로
-돌려준다 - 렌더가 이 헬퍼를 넣기 전과 바이트 단위로 같다(prod 무변경).
+일 때만 OTel 변수를 넣는다.** 별도 observability.rum.enabled 는 frontend 의
+브라우저 설정만 넣는다. 둘 다 꺼져 있으면 apps.<name>.env 를 그대로 돌려준다.
 
 **HOST_IP 가 맨 앞이어야 한다.** 쿠버네티스는 $(VAR) 를 목록에서 앞에 정의된
 변수로만 펼친다. 뒤에 두면 엔드포인트가 "http://$(HOST_IP):4317" 글자 그대로
@@ -89,6 +89,31 @@ java runtime 은 spring-boot(apps/api) 하나다. 스위치를 켜면 JSON 로�
 {{- $out = append $out (dict "name" "OTEL_PYTHON_LOG_CORRELATION" "value" "true") -}}
 {{- end -}}
 {{- $env = concat $out $rest -}}
+{{- end -}}
+{{- /* RUM 설정은 frontend 의 런타임 env 에만 넣는다. 서버 OTel 스위치와 독립적이다. */ -}}
+{{- $rum := $global.rum | default (dict) -}}
+{{- if and (eq $name "frontend") $rum.enabled -}}
+{{- $applicationId := required "observability.rum.applicationId 가 비었다" $rum.applicationId -}}
+{{- $clientToken := required "observability.rum.clientToken 은 공개 browser client token 이어야 한다" $rum.clientToken -}}
+{{- if or (not (regexMatch "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" $applicationId)) (eq $applicationId "00000000-0000-0000-0000-000000000000") -}}
+{{- fail "observability.rum.applicationId 는 Datadog RUM application UUID 여야 한다" -}}
+{{- end -}}
+{{- if not (regexMatch "^pub[a-zA-Z0-9]{16,128}$" $clientToken) -}}
+{{- fail "observability.rum.clientToken 은 pub 로 시작하는 공개 browser client token 이어야 한다(API/application key 금지)" -}}
+{{- end -}}
+{{- if ne $rum.site "ap1.datadoghq.com" -}}
+{{- fail "현재 frontend RUM 이 지원하는 site 는 ap1.datadoghq.com 이다" -}}
+{{- end -}}
+{{- $rumNames := list "RUM_ENABLED" "RUM_APPLICATION_ID" "RUM_CLIENT_TOKEN" "RUM_SITE" -}}
+{{- range $env -}}
+{{- if has .name $rumNames -}}
+{{- fail (printf "apps.frontend.env 의 %s 는 observability.rum 이 켜지면 차트가 넣는다 - env 에서 뺀다" .name) -}}
+{{- end -}}
+{{- end -}}
+{{- $env = append $env (dict "name" "RUM_ENABLED" "value" "true") -}}
+{{- $env = append $env (dict "name" "RUM_APPLICATION_ID" "value" $applicationId) -}}
+{{- $env = append $env (dict "name" "RUM_CLIENT_TOKEN" "value" $clientToken) -}}
+{{- $env = append $env (dict "name" "RUM_SITE" "value" $rum.site) -}}
 {{- end -}}
 {{- if $env -}}
 {{- toYaml $env -}}

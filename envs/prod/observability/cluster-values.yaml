@@ -109,6 +109,22 @@ alternateConfig:
       endpoint: ${env:MY_POD_IP}:13133
 
   receivers:
+    # 클러스터 안에서의 HTTP 응답만 확인한다. CloudFront·WAF·ALB 경로는 통과하지 않는다.
+    # 정상 응답도 업무 저장 성공이나 의존 리소스 각각의 가용성을 보장하지 않는다.
+    http_check/internal_availability:
+      collection_interval: 60s
+      initial_delay: 5s
+      targets:
+        - endpoint: http://frontend.bitcomputer.svc.cluster.local:3000/healthz
+          method: GET
+          timeout: 5s
+        - endpoint: http://spring-boot.bitcomputer.svc.cluster.local:8080/actuator/health
+          method: GET
+          timeout: 5s
+        - endpoint: http://xraygraph.bitcomputer.svc.cluster.local:8000/health
+          method: GET
+          timeout: 5s
+
     k8s_cluster:
       auth_type: serviceAccount
       collection_interval: 30s
@@ -219,6 +235,19 @@ alternateConfig:
       timeout: 10s
       max_open_conn: 1
       queries:
+        # 기존 읽기 전용 연결로 SELECT 1 이 성공했을 때만 1 이 생긴다.
+        # 연결·SQL 실패는 성공 샘플 누락이지 0 이 아니다. 오래된 1 을 정상으로 유지하지 않는다.
+        - sql: SELECT 1 AS available
+          metrics:
+            - metric_name: emr.availability.mysql.read_success
+              value_column: available
+              data_type: gauge
+              value_type: int
+              unit: "1"
+              static_attributes:
+                component: mysql
+                check_id: mysql-readonly-select-1
+                check_scope: collector_mysql_readonly
         - sql: |
             SELECT j.job_type, s.job_status,
                    CASE s.job_status
@@ -311,6 +340,15 @@ alternateConfig:
               unit: "{job}"
 
   processors:
+    # 실패 때 status_code 가 빠지므로 모든 status 에서 제거한다. 성공·실패가 같은
+    # URL+status_class 시계열을 갱신해야 지난 성공값이 별도 시계열에 남지 않는다.
+    transform/http_availability:
+      error_mode: ignore
+      metric_statements:
+        - context: datapoint
+          statements:
+            - 'delete_key(attributes, "http.status_code") where metric.name == "httpcheck.status"'
+
     memory_limiter:
       check_interval: 1s
       limit_percentage: 80
@@ -368,8 +406,8 @@ alternateConfig:
       - health_check
     pipelines:
       metrics:
-        receivers: [k8s_cluster, prometheus, sql_query]
-        processors: [memory_limiter, resource/cluster, batch]
+        receivers: [k8s_cluster, prometheus, sql_query, http_check/internal_availability]
+        processors: [memory_limiter, resource/cluster, transform/http_availability, batch]
         exporters: [otlp_grpc/gateway]
       logs:
         receivers: [k8s_objects]
