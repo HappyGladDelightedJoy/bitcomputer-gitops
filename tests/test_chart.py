@@ -242,8 +242,9 @@ class AppObservabilityEnv(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # 끈 상태를 envs/prod 값에 기대지 않는다 - envs/prod 에서 스위치를 켜는 PR 에서도 같은 테스트가 돈다.
-        cls.off = render("--set", "observability.enabled=false")
-        cls.on = render("--set", "observability.enabled=true")
+        # 브라우저 RUM 은 별도 스위치(observability.rum)라 이 클래스는 끈 상태로 고정하고 서버 OTel 만 본다.
+        cls.off = render("--set", "observability.enabled=false", "--set", "observability.rum.enabled=false")
+        cls.on = render("--set", "observability.enabled=true", "--set", "observability.rum.enabled=false")
         prod = yaml.safe_load((ROOT / "envs/prod/values.yaml").read_text(encoding="utf-8"))
         cls.tags = {name: app["image"]["tag"] for name, app in prod["apps"].items()}
 
