@@ -45,12 +45,17 @@ def resource(docs, kind, prefix):
                 and doc["metadata"]["name"].startswith(prefix))
 
 
+def render_seed(*overrides):
+    # Seed behavior is tested explicitly even when prod restores existing data.
+    return render("--set", "seed.xray.enabled=true", *overrides)
+
+
 class SeedXraySpecMatchesRuntime(unittest.TestCase):
     """seed-xray Job 이 xraygraph Deployment 와 같은 모델 로더·스토리지를 쓴다."""
 
     @classmethod
     def setUpClass(cls):
-        cls.prod = render()
+        cls.prod = render_seed()
 
     def test_seed_job_has_squid_loader_init_container(self):
         runtime = resource(self.prod, "Deployment", "xraygraph")["spec"]["template"]["spec"]
@@ -90,19 +95,19 @@ class SeedXrayJobNameHash(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.prod = render()
+        cls.prod = render_seed()
 
     def _seed_job_name(self, docs):
         return resource(docs, "Job", "seed-xray-")["metadata"]["name"]
 
     def test_same_values_keep_seed_job_name(self):
-        repeated = render()
+        repeated = render_seed()
         self.assertEqual(self._seed_job_name(self.prod), self._seed_job_name(repeated))
 
     def test_init_container_image_change_creates_new_seed_job(self):
         # squid-loader 는 flask-radiology 이미지를 그대로 쓴다 - 그 태그가 바뀌면
         # initContainers 값 자체가 바뀐다.
-        changed = render("--set-string", "apps.flask-radiology.image.tag=sha-review")
+        changed = render_seed("--set-string", "apps.flask-radiology.image.tag=sha-review")
         before_name = self._seed_job_name(self.prod)
         after = resource(changed, "Job", "seed-xray-")
         self.assertNotEqual(before_name, after["metadata"]["name"])
@@ -112,13 +117,13 @@ class SeedXrayJobNameHash(unittest.TestCase):
     def test_relevant_config_key_change_creates_new_seed_job(self):
         # USE_TORCH_ANOMALY 는 mock/real anomaly 를 가르는 토글이다 - 이 값이
         # 바뀌면 seed 가 만드는 코퍼스 자체가 달라지므로 Job 이 다시 돌아야 한다.
-        changed = render("--set-string", "config.USE_TORCH_ANOMALY=false")
+        changed = render_seed("--set-string", "config.USE_TORCH_ANOMALY=false")
         self.assertNotEqual(self._seed_job_name(self.prod), self._seed_job_name(changed))
 
     def test_unrelated_config_key_change_keeps_seed_job_name(self):
         # LLM_BEDROCK_MODEL 은 xray seed 와 무관하다 - 바뀌어도 Job 을 다시
         # 돌릴 이유가 없으므로 이름이 그대로여야 한다(불필요한 재적재 방지).
-        changed = render("--set-string", "config.LLM_BEDROCK_MODEL=review-model")
+        changed = render_seed("--set-string", "config.LLM_BEDROCK_MODEL=review-model")
         self.assertEqual(self._seed_job_name(self.prod), self._seed_job_name(changed))
 
     def test_volume_change_creates_new_seed_job(self):
@@ -133,7 +138,7 @@ class SeedXrayJobNameHash(unittest.TestCase):
             override.write_text(
                 yaml.safe_dump({"apps": {"xraygraph": {"volumes": volumes}}}), encoding="utf-8"
             )
-            changed = render("-f", str(override))
+            changed = render_seed("-f", str(override))
         before = resource(self.prod, "Job", "seed-xray-")
         after = resource(changed, "Job", "seed-xray-")
         self.assertNotEqual(before["metadata"]["name"], after["metadata"]["name"])
@@ -143,7 +148,7 @@ class SeedXrayJobNameHash(unittest.TestCase):
         self.assertEqual(after_volumes["storage"]["persistentVolumeClaim"]["claimName"], "review-storage")
 
     def test_seed_job_name_stays_within_63_chars(self):
-        for docs in (self.prod, render("--set-string", "apps.flask-radiology.image.tag=sha-review")):
+        for docs in (self.prod, render_seed("--set-string", "apps.flask-radiology.image.tag=sha-review")):
             name = self._seed_job_name(docs)
             self.assertLessEqual(len(name), 63, name)
 
@@ -152,10 +157,28 @@ class SeedXrayJobNameHash(unittest.TestCase):
         # 해시까지 통째로 잘라내, 해시가 바뀌어도 이름이 그대로인 상태가 될 수
         # 있다 - 태그를 먼저 잘라 해시가 항상 이름 끝에 남게 한다.
         long_tag = "sha-" + "a" * 80
-        changed = render("--set-string", f"apps.xraygraph.image.tag={long_tag}")
+        changed = render_seed("--set-string", f"apps.xraygraph.image.tag={long_tag}")
         name = self._seed_job_name(changed)
         self.assertLessEqual(len(name), 63, name)
         self.assertRegex(name, r"-[0-9a-f]{8}$", name)
+
+
+class RestoredProdStorage(unittest.TestCase):
+    def test_prod_keeps_storage_without_initial_seed_jobs(self):
+        values = yaml.safe_load((ROOT / "envs/prod/values.yaml").read_text(encoding="utf-8"))
+        self.assertIs(values["seed"]["data"]["enabled"], False)
+        self.assertIs(values["seed"]["xray"]["enabled"], False)
+        docs = render()
+        seed_jobs = [d["metadata"]["name"] for d in docs if d["kind"] == "Job"
+                     and d["metadata"]["name"].startswith(("seed-data-", "seed-xray-"))]
+        self.assertEqual(seed_jobs, [])
+        claims = {d["metadata"]["name"] for d in docs if d["kind"] == "PersistentVolumeClaim"}
+        self.assertTrue({"arango-data", "images-storage", "xray-storage"} <= claims)
+
+    def test_initial_seed_can_still_be_explicitly_enabled(self):
+        docs = render("--set", "seed.data.enabled=true", "--set", "seed.xray.enabled=true")
+        self.assertTrue(resource(docs, "Job", "seed-data-"))
+        self.assertTrue(resource(docs, "Job", "seed-xray-"))
 
 
 JAVA_AGENT = "-javaagent:/opt/otel/opentelemetry-javaagent.jar"
