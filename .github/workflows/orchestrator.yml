@@ -1,0 +1,155 @@
+# 기존 chart 릴리스와 독립된 객체 전용 이미지 검증. PR에는 AWS 권한이 없다.
+name: orchestrator
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - collectors/orchestrator/**
+      - envs/prod/observability/orchestrator/**
+      - argocd/staged/platform-otel-orchestrator-*.yaml
+      - scripts/validate-orchestrator.py
+      - tests/test_orchestrator.py
+      - tests/runtime_orchestrator.py
+      - .github/workflows/orchestrator.yml
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 검증된 수정 이미지를 기존 ECR 저장소에 게시 (main만)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: orchestrator-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.source.outputs.version }}
+      tree: ${{ steps.source.outputs.tree }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: "1.26.8"
+          cache: false
+      - name: 원본 식별자 확인
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(cat collectors/orchestrator/VERSION)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-hostmap\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tree=$(git rev-parse HEAD:collectors/orchestrator)" >> "$GITHUB_OUTPUT"
+          echo "epoch=$(git log -1 --format=%ct -- collectors/orchestrator)" >> "$GITHUB_OUTPUT"
+      - name: 실제 exporter의 민감정보 제거·실패 복구 검사
+        run: bash collectors/orchestrator/build.sh test
+      - name: 객체 전용 Collector 빌드
+        run: bash collectors/orchestrator/build.sh build
+      - name: 검증할 이미지 생성
+        env:
+          SOURCE_TREE: ${{ steps.source.outputs.tree }}
+          VERSION: ${{ steps.source.outputs.version }}
+          SOURCE_DATE_EPOCH: ${{ steps.source.outputs.epoch }}
+        run: |
+          docker build -t emr-orchestrator:test \
+            --build-arg "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH" \
+            --label "io.emr.orchestrator.source-tree=$SOURCE_TREE" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            collectors/orchestrator
+      - name: Linux 이미지 취약점 검사
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          image-ref: emr-orchestrator:test
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+      - name: Helm 및 설정 검증 도구 준비
+        run: |
+          python3 -m pip install PyYAML==6.0.2 zstandard==0.25.0
+          curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 -o "$RUNNER_TEMP/get-helm.sh"
+          bash "$RUNNER_TEMP/get-helm.sh" --version v3.19.0
+          helm pull oci://ghcr.io/open-telemetry/opentelemetry-helm-charts/opentelemetry-collector \
+            --version 0.173.1 --destination "$RUNNER_TEMP"
+      - name: 기존 Collector와 겹침 검사·정확한 Linux 설정 검증
+        env:
+          OTEL_COLLECTOR_CHART: ${{ runner.temp }}/opentelemetry-collector-0.173.1.tgz
+        run: |
+          python3 -m unittest discover -s tests -p test_orchestrator.py -v
+          python3 scripts/validate-orchestrator.py \
+            --chart "$OTEL_COLLECTOR_CHART" --gateway-image emr-orchestrator:test
+          python3 tests/runtime_orchestrator.py --binary collectors/orchestrator/.build/dist/otelcol-orchestrator
+      - name: 게시용 검증 이미지 보존
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
+        run: docker save emr-orchestrator:test -o "$RUNNER_TEMP/orchestrator-image.tar"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
+        with:
+          name: orchestrator-image
+          path: ${{ runner.temp }}/orchestrator-image.tar
+          retention-days: 1
+          if-no-files-found: error
+  publish:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: orchestrator-image
+          path: ${{ runner.temp }}
+      - name: 게시 역할 확인
+        env:
+          ROLE_ARN: ${{ vars.AWS_MIRROR_ROLE_ARN }}
+        run: |
+          if [ -z "$ROLE_ARN" ]; then
+            echo '::error::AWS_MIRROR_ROLE_ARN이 없어 게시할 수 없습니다.'
+            exit 1
+          fi
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          role-to-assume: ${{ vars.AWS_MIRROR_ROLE_ARN }}
+          aws-region: ap-northeast-2
+          role-session-name: orchestrator-${{ github.run_id }}
+      - name: 검증된 이미지 게시·기존 태그 원본 대조
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          SOURCE_TREE: ${{ needs.verify.outputs.tree }}
+          AWS_REGION: ap-northeast-2
+        run: |
+          set -euo pipefail
+          account="$(aws sts get-caller-identity --query Account --output text)"
+          [ "$account" = 987622176301 ] || { echo '::error::대상 AWS 계정이 다릅니다.'; exit 1; }
+          registry="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
+          repository=emr/mirror/otel-collector-contrib
+          image="$registry/$repository:$VERSION"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          # describe-images의 권한/통신 오류는 실패시킨다. NotFound와 혼동해 재게시하지 않는다.
+          tags="$(aws ecr describe-images --repository-name "$repository" --query 'imageDetails[].imageTags[]' --output text)"
+          docker load -i "$RUNNER_TEMP/orchestrator-image.tar"
+          loaded="$(docker inspect --format '{{ index .Config.Labels "io.emr.orchestrator.source-tree" }}' emr-orchestrator:test)"
+          [ "$loaded" = "$SOURCE_TREE" ] || { echo '::error::검증 artifact의 소스가 다릅니다.'; exit 1; }
+          if printf '%s\n' "$tags" | tr '\t' '\n' | grep -Fxq "$VERSION"; then
+            # 기존 mirror 역할의 BatchGetImage만 사용. 이미지 pull 권한을 추가하지 않는다.
+            existing="$(aws ecr batch-get-image --repository-name "$repository" --image-ids imageTag="$VERSION" \
+              --query 'images[0].imageManifest' --output text | python3 -c 'import json,sys; print(json.load(sys.stdin)["config"]["digest"])')"
+            built="$(docker inspect --format '{{.Id}}' emr-orchestrator:test)"
+            [ "$existing" = "$built" ] || { echo '::error::같은 태그의 이미지가 검증 artifact와 다릅니다. 덮어쓰지 않습니다. VERSION을 확인하세요.'; exit 1; }
+            echo "기존 동일 이미지 재사용: \`$image\`" >> "$GITHUB_STEP_SUMMARY"
+          else
+            docker tag emr-orchestrator:test "$image"
+            docker push "$image"
+            echo "게시 완료: \`$image\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo 'Application 활성화·클러스터 배포는 수행하지 않았습니다.' >> "$GITHUB_STEP_SUMMARY"
