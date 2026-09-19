@@ -11,7 +11,7 @@ spec:
   project: default
 
   source:
-    repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/987622176301/ap-northeast-2/1947c39b-c466-4bed-a8e8-6fec66135f4e/HappyGladDelightedJoy/bitcomputer-gitops.git
+    repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/987622176301/ap-northeast-2/00ae91cf-9fc0-465b-bbec-9300bd790188/HappyGladDelightedJoy/bitcomputer-gitops.git
     targetRevision: main
     path: platform/karpenter/resources
 
