@@ -163,22 +163,27 @@ class SeedXrayJobNameHash(unittest.TestCase):
         self.assertRegex(name, r"-[0-9a-f]{8}$", name)
 
 
-class RestoredProdStorage(unittest.TestCase):
-    def test_prod_keeps_storage_without_initial_seed_jobs(self):
+class ProdSeedModes(unittest.TestCase):
+    def test_fresh_prod_has_initial_seed_jobs_and_storage(self):
         values = yaml.safe_load((ROOT / "envs/prod/values.yaml").read_text(encoding="utf-8"))
-        self.assertIs(values["seed"]["data"]["enabled"], False)
-        self.assertIs(values["seed"]["xray"]["enabled"], False)
+        self.assertIs(values["seed"]["data"]["enabled"], True)
+        self.assertIs(values["seed"]["xray"]["enabled"], True)
         docs = render()
         seed_jobs = [d["metadata"]["name"] for d in docs if d["kind"] == "Job"
+                     and d["metadata"]["name"].startswith(("seed-data-", "seed-xray-"))]
+        self.assertEqual(len(seed_jobs), 2)
+        self.assertTrue(resource(docs, "Job", "seed-data-"))
+        self.assertTrue(resource(docs, "Job", "seed-xray-"))
+        claims = {d["metadata"]["name"] for d in docs if d["kind"] == "PersistentVolumeClaim"}
+        self.assertTrue({"arango-data", "images-storage", "xray-storage"} <= claims)
+
+    def test_restored_prod_can_disable_seed_without_removing_storage(self):
+        docs = render("--set", "seed.data.enabled=false", "--set", "seed.xray.enabled=false")
+        seed_jobs = [d for d in docs if d["kind"] == "Job"
                      and d["metadata"]["name"].startswith(("seed-data-", "seed-xray-"))]
         self.assertEqual(seed_jobs, [])
         claims = {d["metadata"]["name"] for d in docs if d["kind"] == "PersistentVolumeClaim"}
         self.assertTrue({"arango-data", "images-storage", "xray-storage"} <= claims)
-
-    def test_initial_seed_can_still_be_explicitly_enabled(self):
-        docs = render("--set", "seed.data.enabled=true", "--set", "seed.xray.enabled=true")
-        self.assertTrue(resource(docs, "Job", "seed-data-"))
-        self.assertTrue(resource(docs, "Job", "seed-xray-"))
 
 
 JAVA_AGENT = "-javaagent:/opt/otel/opentelemetry-javaagent.jar"
