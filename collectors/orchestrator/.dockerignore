@@ -1,0 +1,5 @@
+**
+!.build/
+!.build/dist/
+!.build/dist/otelcol-orchestrator
+!Dockerfile

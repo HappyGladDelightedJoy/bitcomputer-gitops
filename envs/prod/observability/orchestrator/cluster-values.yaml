@@ -1,0 +1,130 @@
+# 수동 검증용 객체 수집. 기존 otel-cluster의 지표·로그·DB 수집을 복제하지 않는다.
+mode: deployment
+fullnameOverride: otel-orchestrator-cluster
+image:
+  repository: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/otel-collector-contrib
+  tag: "0.160.0"
+command:
+  name: otelcol-contrib
+replicaCount: 1
+rollout:
+  strategy: Recreate
+nodeSelector:
+  workload: system
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+service:
+  enabled: false
+ports:
+  otlp: {enabled: false}
+  otlp-http: {enabled: false}
+  jaeger-compact: {enabled: false}
+  jaeger-thrift: {enabled: false}
+  jaeger-grpc: {enabled: false}
+  zipkin: {enabled: false}
+  metrics: {enabled: true}
+clusterRole:
+  create: true
+  rules:
+    - apiGroups: [""]
+      resources: [pods, nodes, namespaces]
+      verbs: [get, list, watch]
+    - apiGroups: [apps]
+      resources: [deployments, replicasets, daemonsets, statefulsets]
+      verbs: [get, list, watch]
+    - apiGroups: [autoscaling]
+      resources: [horizontalpodautoscalers]
+      verbs: [get, list, watch]
+extraEnvs:
+  - name: K8S_NODE_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
+alternateConfig:
+  extensions:
+    health_check:
+      endpoint: ${env:MY_POD_IP}:13133
+  receivers:
+    k8s_objects/watch:
+      auth_type: serviceAccount
+      include_initial_state: true
+      objects:
+        - {name: pods, group: "", mode: watch}
+        - {name: nodes, group: "", mode: watch}
+        - {name: namespaces, group: "", mode: watch}
+        - {name: deployments, group: apps, mode: watch}
+        - {name: replicasets, group: apps, mode: watch}
+        - {name: daemonsets, group: apps, mode: watch}
+        - {name: statefulsets, group: apps, mode: watch}
+        - {name: horizontalpodautoscalers, group: autoscaling, mode: watch}
+    # 시작/재시작 때 현재 상태를 복구한다. watch 이력 전체를 복원하지는 않는다.
+    # Node pull은 현재 exporter가 Cluster manifest를 합성하는 데도 쓰인다.
+    k8s_objects/snapshot:
+      auth_type: serviceAccount
+      interval: 3m
+      objects:
+        - {name: pods, group: "", mode: pull}
+        - {name: nodes, group: "", mode: pull}
+        - {name: namespaces, group: "", mode: pull}
+        - {name: deployments, group: apps, mode: pull}
+        - {name: replicasets, group: apps, mode: pull}
+        - {name: daemonsets, group: apps, mode: pull}
+        - {name: statefulsets, group: apps, mode: pull}
+        - {name: horizontalpodautoscalers, group: autoscaling, mode: pull}
+  processors:
+    memory_limiter:
+      check_interval: 1s
+      limit_percentage: 80
+      spike_limit_percentage: 20
+    resource_detection/cluster_uid:
+      detectors: [k8s_api]
+      override: false
+      timeout: 5s
+      k8s_api:
+        resource_attributes:
+          k8s.cluster.uid: {enabled: true}
+          # Collector 자신의 Node를 모든 객체의 Node로 붙이지 않는다.
+          k8s.node.uid: {enabled: false}
+          k8s.node.name: {enabled: false}
+    resource/objects:
+      attributes:
+        - {key: k8s.cluster.name, value: emr-platform-prod, action: upsert}
+        - {key: deployment.environment.name, value: prod, action: upsert}
+        - {key: emr.telemetry.route, value: orchestrator, action: upsert}
+    batch/objects:
+      timeout: 2s
+      send_batch_size: 32
+      send_batch_max_size: 64
+  exporters:
+    otlp_grpc/objects:
+      endpoint: otel-orchestrator-gateway.observability.svc.cluster.local:4317
+      tls:
+        insecure: true
+      sending_queue:
+        enabled: true
+        num_consumers: 1
+        queue_size: 128
+      retry_on_failure:
+        enabled: true
+        initial_interval: 1s
+        max_interval: 10s
+        max_elapsed_time: 0s
+  service:
+    extensions: [health_check]
+    telemetry:
+      metrics:
+        readers:
+          - pull:
+              exporter:
+                prometheus:
+                  host: ${env:MY_POD_IP}
+                  port: 8888
+    pipelines:
+      logs/objects:
+        receivers: [k8s_objects/watch, k8s_objects/snapshot]
+        processors: [memory_limiter, resource_detection/cluster_uid, resource/objects, batch/objects]
+        exporters: [otlp_grpc/objects]

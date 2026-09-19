@@ -1,0 +1,27 @@
+# 먼저 수정 이미지를 ECR에 게시하고 객체 endpoint를 만든 뒤 수동 적용·Sync한다.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: otel-orchestrator-gateway
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror
+      chart: opentelemetry-collector
+      targetRevision: 0.173.1
+      helm:
+        releaseName: otel-orchestrator-gateway
+        valueFiles:
+          - $values/envs/prod/observability/orchestrator/gateway-values.yaml
+    - repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/987622176301/ap-northeast-2/00ae91cf-9fc0-465b-bbec-9300bd790188/HappyGladDelightedJoy/bitcomputer-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    name: in-cluster
+    namespace: observability
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
