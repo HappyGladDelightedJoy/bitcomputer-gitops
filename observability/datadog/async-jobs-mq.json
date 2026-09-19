@@ -1,0 +1,1352 @@
+{
+  "title": "[EMR Prod] 비동기 처방 검증·진단서 생성 · 운영 개요",
+  "description": "비동기 작업과 MQ를 함께 보는 운영 개요. 요약 → 작업 완료 → MQ 순으로 확인합니다. 수치와 색상만으로 정상 여부를 단정하지 않습니다.",
+  "reflow_type": "fixed",
+  "widgets": [
+    {
+      "definition": {
+        "color_preference": "text",
+        "count": 50,
+        "display_format": "countsAndList",
+        "hide_zero_counts": true,
+        "last_triggered_format": "relative",
+        "query": "tag:\"dashboard:async-jobs-mq\"",
+        "show_investigation": false,
+        "show_last_triggered": true,
+        "show_priority": false,
+        "show_status": true,
+        "sort": "status,asc",
+        "start": 0,
+        "summary_type": "monitors",
+        "title": "이 화면의 모니터",
+        "type": "manage_status"
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 6,
+        "height": 2
+      }
+    },
+    {
+      "definition": {
+        "requests": [
+          {
+            "display_type": "bars",
+            "formulas": [
+              {
+                "alias": "배포 건수",
+                "formula": "q1"
+              }
+            ],
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q1",
+                "query": "sum:emr.deploy.count{*}.as_count()"
+              }
+            ],
+            "response_format": "timeseries"
+          }
+        ],
+        "show_legend": false,
+        "title": "배포(이미지 변경)",
+        "title_align": "left",
+        "title_size": "16",
+        "type": "timeseries"
+      },
+      "layout": {
+        "x": 6,
+        "y": 0,
+        "width": 6,
+        "height": 2
+      }
+    },
+    {
+      "definition": {
+        "background_color": "#e8f2ff",
+        "content": "## 비동기 처방 검증 · 진단서 생성 · 운영 개요\n**이 화면이 답하는 질문:** 검증·진단서 생성 비동기 작업이 밀리지 않고 정해진 시간 안에 끝나는가, MQ에서 막혀 지연되는 것은 아닌가를 확인합니다.\n**읽는 순서: 처리 시간 → ① 작업이 밀리는가 → ② 작업이 완료되는가 → ③ MQ에서 막히는가 → 재시도·중복**\nSQL은 운영 환경(env:prod)을 60초마다 수집합니다. 숫자 카드는 최근 5분 내 마지막 값, 아래 그래프는 대시보드 조회 기간을 따릅니다. **데이터 없음 ≠ 0 · 완료 ≠ 임상적 안전성 보장**\n**이상하면 다음으로:** [핵심 업무 흐름](/dashboard/pi8-sdw-j8b) · [데이터 저장·전송 정합성](/dashboard/uht-xer-imz) · [구성요소 상세 조사](/dashboard/epw-mvs-y48) · [접근 제어·감사](/dashboard/9dj-578-xh6) · [Kubernetes Production](/dashboard/ihh-6ek-rvc)",
+        "font_size": "14",
+        "has_padding": true,
+        "show_tick": false,
+        "text_align": "left",
+        "type": "note",
+        "vertical_align": "center"
+      },
+      "layout": {
+        "x": 0,
+        "y": 2,
+        "width": 12,
+        "height": 2
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_green",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "처리시간",
+        "title_align": "left",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 소비 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                },
+                {
+                  "label": "워커 오류 로그",
+                  "link": "/logs?query=env%3Aprod%20(service%3Avalidation-agent%20OR%20service%3Acertificate-api)%20status%3Aerror"
+                }
+              ],
+              "legend_columns": [
+                "avg",
+                "min",
+                "max",
+                "value",
+                "sum"
+              ],
+              "legend_layout": "auto",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "p50",
+                      "formula": "q_p50",
+                      "number_format": {
+                        "unit": {
+                          "type": "canonical_unit",
+                          "unit_name": "second"
+                        }
+                      }
+                    },
+                    {
+                      "alias": "p95",
+                      "formula": "q_p95",
+                      "number_format": {
+                        "unit": {
+                          "type": "canonical_unit",
+                          "unit_name": "second"
+                        }
+                      }
+                    },
+                    {
+                      "alias": "p99",
+                      "formula": "q_p99",
+                      "number_format": {
+                        "unit": {
+                          "type": "canonical_unit",
+                          "unit_name": "second"
+                        }
+                      }
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q_p50",
+                      "query": "p50:emr.async_job.duration{env:prod,phase:total} by {job_type}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q_p95",
+                      "query": "p95:emr.async_job.duration{env:prod,phase:total} by {job_type}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q_p99",
+                      "query": "p99:emr.async_job.duration{env:prod,phase:total} by {job_type}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "line_type": "solid",
+                    "line_width": "normal",
+                    "palette": "dog_classic"
+                  }
+                }
+              ],
+              "show_legend": true,
+              "title": "job 전체시간 p50·p95·p99 · 초",
+              "title_align": "left",
+              "title_size": "16",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 소비 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                },
+                {
+                  "label": "워커 오류 로그",
+                  "link": "/logs?query=env%3Aprod%20(service%3Avalidation-agent%20OR%20service%3Acertificate-api)%20status%3Aerror"
+                }
+              ],
+              "legend_columns": [
+                "avg",
+                "min",
+                "max",
+                "value",
+                "sum"
+              ],
+              "legend_layout": "auto",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "대기 p95",
+                      "formula": "q_wait",
+                      "number_format": {
+                        "unit": {
+                          "type": "canonical_unit",
+                          "unit_name": "second"
+                        }
+                      }
+                    },
+                    {
+                      "alias": "실행 p95",
+                      "formula": "q_run",
+                      "number_format": {
+                        "unit": {
+                          "type": "canonical_unit",
+                          "unit_name": "second"
+                        }
+                      }
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q_wait",
+                      "query": "p95:emr.async_job.duration{env:prod,phase:queue_wait} by {job_type}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q_run",
+                      "query": "p95:emr.async_job.duration{env:prod,phase:run} by {job_type}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "palette": "dog_classic"
+                  }
+                }
+              ],
+              "show_legend": true,
+              "title": "대기 vs 실행 p95 · 초",
+              "title_align": "left",
+              "title_size": "16",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 소비 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                },
+                {
+                  "label": "워커 오류 로그",
+                  "link": "/logs?query=env%3Aprod%20(service%3Avalidation-agent%20OR%20service%3Acertificate-api)%20status%3Aerror"
+                }
+              ],
+              "has_search_bar": "auto",
+              "requests": [
+                {
+                  "formulas": [
+                    {
+                      "alias": "건수",
+                      "cell_display_mode": "number",
+                      "formula": "q1"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "q1",
+                      "query": "count:emr.async_job.duration{env:prod,phase:total} by {job_type,outcome}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "time": {
+                "live_span": "1h"
+              },
+              "title": "최근 1시간 완료·실패·타임아웃 · 건",
+              "title_align": "left",
+              "title_size": "16",
+              "type": "query_table"
+            },
+            "layout": {
+              "height": 2,
+              "width": 8,
+              "x": 0,
+              "y": 3
+            }
+          },
+          {
+            "definition": {
+              "background_color": "gray",
+              "content": "퍼센타일은 버킷 근사값(0.5~1200s). 퍼센타일은 Datadog 메트릭 설정에서 켜져 있어야 보인다.",
+              "font_size": "14",
+              "has_padding": true,
+              "show_tick": false,
+              "text_align": "left",
+              "type": "note",
+              "vertical_align": "center"
+            },
+            "layout": {
+              "height": 2,
+              "width": 4,
+              "x": 8,
+              "y": 3
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 4,
+        "width": 12,
+        "height": 6
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "① 작업이 밀리는가 — 대기 · 실행 상태",
+        "title_align": "left",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 소비 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                },
+                {
+                  "label": "워커 오류 로그",
+                  "link": "/logs?query=env%3Aprod%20(service%3Avalidation-agent%20OR%20service%3Acertificate-api)%20status%3Aerror"
+                }
+              ],
+              "custom_unit": "건",
+              "description": "처방 검증과 진단서 생성의 상태별 건수를 각각 max로 집계한 뒤 더합니다.\n최근 5분 범위의 마지막 수집값입니다. 대시보드 전체 시간과 별도로 최근 5분을 조회합니다. 실시간 값이나 수집 정상 여부를 보장하지 않습니다. 데이터 없음은 0으로 대체하지 않습니다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "alias": "대기 작업 수",
+                      "formula": "q_validation + q_certificate"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "q_validation",
+                      "query": "max:emr.async_job.count{env:prod,job_type:validation,job_status:pending}"
+                    },
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "q_certificate",
+                      "query": "max:emr.async_job.count{env:prod,job_type:certificate,job_status:pending}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "text_align": "center",
+              "time": {
+                "live_span": "5m"
+              },
+              "title": "대기 작업 수 · 최근 5분 내 마지막 값",
+              "title_align": "left",
+              "title_size": "16",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 3,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 소비 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                },
+                {
+                  "label": "워커 오류 로그",
+                  "link": "/logs?query=env%3Aprod%20(service%3Avalidation-agent%20OR%20service%3Acertificate-api)%20status%3Aerror"
+                }
+              ],
+              "custom_unit": "건",
+              "description": "처방 검증과 진단서 생성의 상태별 건수를 각각 max로 집계한 뒤 더합니다.\n최근 5분 범위의 마지막 수집값입니다. 대시보드 전체 시간과 별도로 최근 5분을 조회합니다. 실시간 값이나 수집 정상 여부를 보장하지 않습니다. 데이터 없음은 0으로 대체하지 않습니다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "alias": "실행 중 작업 수",
+                      "formula": "q_validation + q_certificate"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "q_validation",
+                      "query": "max:emr.async_job.count{env:prod,job_type:validation,job_status:running}"
+                    },
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "q_certificate",
+                      "query": "max:emr.async_job.count{env:prod,job_type:certificate,job_status:running}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "text_align": "center",
+              "time": {
+                "live_span": "5m"
+              },
+              "title": "실행 중 작업 수 · 최근 5분 내 마지막 값",
+              "title_align": "left",
+              "title_size": "16",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 3,
+              "x": 3,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 소비 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                },
+                {
+                  "label": "워커 오류 로그",
+                  "link": "/logs?query=env%3Aprod%20(service%3Avalidation-agent%20OR%20service%3Acertificate-api)%20status%3Aerror"
+                }
+              ],
+              "custom_unit": "초",
+              "description": "두 업무 종류 중 가장 오래된 작업의 경과 시간입니다.\n최근 5분 범위의 마지막 수집값입니다. 대시보드 전체 시간과 별도로 최근 5분을 조회합니다. 실시간 값이나 수집 정상 여부를 보장하지 않습니다. 데이터 없음은 0으로 대체하지 않습니다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "alias": "최장 대기 시간",
+                      "formula": "q_age"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "q_age",
+                      "query": "max:emr.async_job.oldest_age{env:prod,job_status:pending}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "text_align": "center",
+              "time": {
+                "live_span": "5m"
+              },
+              "title": "최장 대기 시간 · 최근 5분 내 마지막 값",
+              "title_align": "left",
+              "title_size": "16",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 3,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 소비 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                },
+                {
+                  "label": "워커 오류 로그",
+                  "link": "/logs?query=env%3Aprod%20(service%3Avalidation-agent%20OR%20service%3Acertificate-api)%20status%3Aerror"
+                }
+              ],
+              "custom_unit": "초",
+              "description": "두 업무 종류 중 가장 오래된 작업의 경과 시간입니다.\n최근 5분 범위의 마지막 수집값입니다. 대시보드 전체 시간과 별도로 최근 5분을 조회합니다. 실시간 값이나 수집 정상 여부를 보장하지 않습니다. 데이터 없음은 0으로 대체하지 않습니다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "alias": "최장 실행 경과 시간",
+                      "formula": "q_age"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "q_age",
+                      "query": "max:emr.async_job.oldest_age{env:prod,job_status:running}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "text_align": "center",
+              "time": {
+                "live_span": "5m"
+              },
+              "title": "최장 실행 경과 시간 · 최근 5분 내 마지막 값",
+              "title_align": "left",
+              "title_size": "16",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 3,
+              "x": 9,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 소비 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                },
+                {
+                  "label": "워커 오류 로그",
+                  "link": "/logs?query=env%3Aprod%20(service%3Avalidation-agent%20OR%20service%3Acertificate-api)%20status%3Aerror"
+                }
+              ],
+              "description": "PENDING 작업 중 가장 오래된 작업의 생성 시각부터 경과한 시간입니다.\nvalidation은 처방 검증, certificate는 진단서 생성입니다.\n\n60초마다 DB를 조회합니다. 해당 작업이 없으면 0이며, 데이터 미수신은 0건과 다릅니다.\n작업이 수집 사이에 시작·완료되면 대기 상태가 그래프에 잡히지 않을 수 있습니다.",
+              "legend_columns": [
+                "avg",
+                "min",
+                "max",
+                "value",
+                "sum"
+              ],
+              "legend_layout": "auto",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "처방 검증 · 대기",
+                      "formula": "q_validation_pending",
+                      "number_format": {
+                        "unit": {
+                          "type": "canonical_unit",
+                          "unit_name": "second"
+                        }
+                      }
+                    },
+                    {
+                      "alias": "진단서 생성 · 대기",
+                      "formula": "q_certificate_pending",
+                      "number_format": {
+                        "unit": {
+                          "type": "canonical_unit",
+                          "unit_name": "second"
+                        }
+                      }
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q_validation_pending",
+                      "query": "max:emr.async_job.oldest_age{env:prod,job_type:validation,job_status:pending}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q_certificate_pending",
+                      "query": "max:emr.async_job.oldest_age{env:prod,job_type:certificate,job_status:pending}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "line_type": "solid",
+                    "line_width": "normal",
+                    "order_by": "values",
+                    "palette": "dog_classic"
+                  }
+                }
+              ],
+              "show_legend": true,
+              "title": "가장 오래된 작업 대기 시간 · 초 · 60초 수집",
+              "title_align": "left",
+              "title_size": "16",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 소비 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                },
+                {
+                  "label": "워커 오류 로그",
+                  "link": "/logs?query=env%3Aprod%20(service%3Avalidation-agent%20OR%20service%3Acertificate-api)%20status%3Aerror"
+                }
+              ],
+              "description": "RUNNING 작업 중 가장 오래된 작업의 시작 시각부터 경과한 시간입니다.\n시작 시각이 없으면 생성 시각을 기준으로 계산합니다.\nvalidation은 처방 검증, certificate는 진단서 생성입니다.\n\n60초마다 조회하며, 해당 작업이 없으면 0입니다.\n완료된 작업의 처리 시간이 아니라 현재 실행 중인 작업의 경과 시간입니다.",
+              "legend_columns": [
+                "avg",
+                "min",
+                "max",
+                "value",
+                "sum"
+              ],
+              "legend_layout": "auto",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "처방 검증 · 실행 중",
+                      "formula": "q_validation_running",
+                      "number_format": {
+                        "unit": {
+                          "type": "canonical_unit",
+                          "unit_name": "second"
+                        }
+                      }
+                    },
+                    {
+                      "alias": "진단서 생성 · 실행 중",
+                      "formula": "q_certificate_running",
+                      "number_format": {
+                        "unit": {
+                          "type": "canonical_unit",
+                          "unit_name": "second"
+                        }
+                      }
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q_validation_running",
+                      "query": "max:emr.async_job.oldest_age{env:prod,job_type:validation,job_status:running}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q_certificate_running",
+                      "query": "max:emr.async_job.oldest_age{env:prod,job_type:certificate,job_status:running}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "line_type": "solid",
+                    "line_width": "normal",
+                    "order_by": "values",
+                    "palette": "dog_classic"
+                  }
+                }
+              ],
+              "show_legend": true,
+              "title": "가장 오래 실행 중인 작업 · 초 · 60초 수집",
+              "title_align": "left",
+              "title_size": "16",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 2
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 10,
+        "width": 12,
+        "height": 6
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_purple",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "② 작업이 완료되는가 — 결과 · 처리 흐름",
+        "title_align": "left",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "background_color": "#f2edff",
+              "content": "**해석 주의**  최근 5분 완료·실패는 겹치는 이동 구간이므로 시간별 값을 합산하지 않습니다. 현재 상태별 완료·실패 건수는 조회 기간의 발생량이 아니라 DB에 남아 있는 건수입니다. 처방 검증/진단서 생성 성공 비율 카드는 아래 완료·실패 건수 그래프로 통합했습니다(중복 쿼리 정리).",
+              "font_size": "14",
+              "has_padding": true,
+              "show_tick": false,
+              "text_align": "left",
+              "type": "note",
+              "vertical_align": "center"
+            },
+            "layout": {
+              "height": 2,
+              "width": 12,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 소비 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                },
+                {
+                  "label": "워커 오류 로그",
+                  "link": "/logs?query=env%3Aprod%20(service%3Avalidation-agent%20OR%20service%3Acertificate-api)%20status%3Aerror"
+                }
+              ],
+              "description": "각 수집 시점의 직전 5분 동안 종료된 작업 수와, 완료/실패로부터 계산한 성공률입니다.\nvalidation은 처방 검증, certificate는 진단서 생성입니다.\ndone은 기술적 처리 완료, failed는 실패입니다.\n\n5분 구간이 겹치므로 시간별 값을 합산하면 중복 집계됩니다.\n대시보드 조회 기간을 바꿔도 각 측정값은 직전 5분을 집계합니다.\n성공률(%)은 같은 수집 시점의 완료/(완료+실패)입니다.",
+              "legend_columns": [
+                "avg",
+                "min",
+                "max",
+                "value",
+                "sum"
+              ],
+              "legend_layout": "auto",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "처방 검증 · 완료",
+                      "formula": "q_validation_done"
+                    },
+                    {
+                      "alias": "처방 검증 · 실패",
+                      "formula": "q_validation_failed"
+                    },
+                    {
+                      "alias": "진단서 생성 · 완료",
+                      "formula": "q_certificate_done"
+                    },
+                    {
+                      "alias": "진단서 생성 · 실패",
+                      "formula": "q_certificate_failed"
+                    },
+                    {
+                      "alias": "처방 검증 · 성공률(%)",
+                      "formula": "100 * q_validation_done / (q_validation_done + q_validation_failed)",
+                      "number_format": {
+                        "unit": {
+                          "type": "canonical_unit",
+                          "unit_name": "percent"
+                        }
+                      }
+                    },
+                    {
+                      "alias": "진단서 생성 · 성공률(%)",
+                      "formula": "100 * q_certificate_done / (q_certificate_done + q_certificate_failed)",
+                      "number_format": {
+                        "unit": {
+                          "type": "canonical_unit",
+                          "unit_name": "percent"
+                        }
+                      }
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q_validation_done",
+                      "query": "max:emr.async_job.finished_5m{env:prod,job_type:validation,job_status:done}.rollup(max, 60)"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q_validation_failed",
+                      "query": "max:emr.async_job.finished_5m{env:prod,job_type:validation,job_status:failed}.rollup(max, 60)"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q_certificate_done",
+                      "query": "max:emr.async_job.finished_5m{env:prod,job_type:certificate,job_status:done}.rollup(max, 60)"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q_certificate_failed",
+                      "query": "max:emr.async_job.finished_5m{env:prod,job_type:certificate,job_status:failed}.rollup(max, 60)"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "line_type": "solid",
+                    "line_width": "normal",
+                    "order_by": "values",
+                    "palette": "dog_classic"
+                  }
+                }
+              ],
+              "show_legend": true,
+              "title": "최근 5분 완료·실패 건수·성공률 · 60초 수집",
+              "title_align": "left",
+              "title_size": "16",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "description": "DB에 저장된 작업을 종류와 현재 상태별로 집계합니다.\nvalidation은 처방 검증, certificate는 진단서 생성입니다.\npending은 대기, running은 실행 중, done은 처리 완료, failed는 실패입니다.\n\nDONE·FAILED는 선택한 조회 기간의 발생 건수가 아니라,\n각 수집 시점에 DB에 남아 있는 해당 상태의 전체 건수입니다.\nDONE은 기술적 처리 완료이며 임상적 안전성을 보장하지 않습니다.",
+              "legend_columns": [
+                "avg",
+                "min",
+                "max",
+                "value",
+                "sum"
+              ],
+              "legend_layout": "auto",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "처방 검증 · 대기",
+                      "formula": "q_validation_pending"
+                    },
+                    {
+                      "alias": "처방 검증 · 실행 중",
+                      "formula": "q_validation_running"
+                    },
+                    {
+                      "alias": "처방 검증 · 완료",
+                      "formula": "q_validation_done"
+                    },
+                    {
+                      "alias": "처방 검증 · 실패",
+                      "formula": "q_validation_failed"
+                    },
+                    {
+                      "alias": "진단서 생성 · 대기",
+                      "formula": "q_certificate_pending"
+                    },
+                    {
+                      "alias": "진단서 생성 · 실행 중",
+                      "formula": "q_certificate_running"
+                    },
+                    {
+                      "alias": "진단서 생성 · 완료",
+                      "formula": "q_certificate_done"
+                    },
+                    {
+                      "alias": "진단서 생성 · 실패",
+                      "formula": "q_certificate_failed"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q_validation_pending",
+                      "query": "max:emr.async_job.count{env:prod,job_type:validation,job_status:pending}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q_validation_running",
+                      "query": "max:emr.async_job.count{env:prod,job_type:validation,job_status:running}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q_validation_done",
+                      "query": "max:emr.async_job.count{env:prod,job_type:validation,job_status:done}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q_validation_failed",
+                      "query": "max:emr.async_job.count{env:prod,job_type:validation,job_status:failed}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q_certificate_pending",
+                      "query": "max:emr.async_job.count{env:prod,job_type:certificate,job_status:pending}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q_certificate_running",
+                      "query": "max:emr.async_job.count{env:prod,job_type:certificate,job_status:running}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q_certificate_done",
+                      "query": "max:emr.async_job.count{env:prod,job_type:certificate,job_status:done}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "q_certificate_failed",
+                      "query": "max:emr.async_job.count{env:prod,job_type:certificate,job_status:failed}"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "line_type": "solid",
+                    "line_width": "normal",
+                    "order_by": "values",
+                    "palette": "dog_classic"
+                  }
+                }
+              ],
+              "show_legend": true,
+              "title": "현재 상태별 작업 수 · 건 · 60초 수집",
+              "title_align": "left",
+              "title_size": "16",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 2
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 32,
+        "width": 12,
+        "height": 6
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_orange",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "③ MQ에서 막히는가 — 대기 · ACK · 소비자",
+        "title_align": "left",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 소비 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                },
+                {
+                  "label": "워커 오류 로그",
+                  "link": "/logs?query=env%3Aprod%20(service%3Avalidation-agent%20OR%20service%3Acertificate-api)%20status%3Aerror"
+                }
+              ],
+              "description": "소비자에게 전달되기를 기다리는 메시지 수를 MQ 노드별로 표시합니다.\n\n이 지표에서는 처방 검증·진단서 생성 및 요청·결과 큐를 구분할 수 없습니다. 업무의 PENDING 경과 시간, ACK 대기 메시지 수, 소비자 수와 함께 확인합니다.\n\n값이 증가하면 아직 소비자에게 전달되지 않은 메시지가 쎎이고 있을 가능성이 있습니다. 다만 짧은 대기 상태는 AWS 메트릭 수집 주기 사이에 지나가 그래프에 나타나지 않을 수 있습니다.\n\n검증 기록 (2026-09-17)\\\n• 테스트 메시지 1건을 대기 상태로 두어 Datadog에서 값이 증가하는 것을 확인했습니다.\\\n• AWS 메트릭 전달에는 지연이 있을 수 있습니다.\\\n• 데이터 없음은 0과 구분해서 해석합니다.",
+              "legend_columns": [
+                "avg",
+                "min",
+                "max",
+                "value",
+                "sum"
+              ],
+              "legend_layout": "auto",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "대기 메시지",
+                      "formula": "query1"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "query1",
+                      "query": "max:aws.amazonmq.message_ready_count{broker:emr-platform-prod-mq} by {node}.rollup(max, 60)"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "line_type": "solid",
+                    "line_width": "normal",
+                    "order_by": "values",
+                    "palette": "dog_classic"
+                  }
+                }
+              ],
+              "show_legend": true,
+              "title": "MQ 노드별 대기 메시지 수",
+              "title_align": "left",
+              "title_size": "16",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 소비 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                },
+                {
+                  "label": "워커 오류 로그",
+                  "link": "/logs?query=env%3Aprod%20(service%3Avalidation-agent%20OR%20service%3Acertificate-api)%20status%3Aerror"
+                }
+              ],
+              "description": "소비자에게 전달됐지만 아직 처리 확인(ACK)을 받지 못한 메시지 수를 MQ 노드별로 표시합니다.\n\n작업 처리 중에도 일시적으로 증가할 수 있으므로, 값이 0보다 크다는 이유만으로 장애로 판단하지 않습니다. 업무의 RUNNING 경과 시간, MQ 대기 메시지 수, 소비자 수와 함께 확인합니다.\n\n이 지표에서는 처방 검증·진단서 생성 및 요청·결과 큐를 개별적으로 구분할 수 없습니다. 또한 AWS 메트릭 전달 지연과 수집 주기 때문에 짧은 변화는 그래프에 닊게 나타나거나 관측되지 않을 수 있습니다.\n\n검증 기록 (2026-09-17)\\\n• 테스트 메시지 1건을 소비한 뒤 ACK를 보류하여 RabbitMQ에서 `Unacked 1` 상태를 생성했습니다.\\\n• 같은 시점에 Datadog의 `aws.amazonmq.message_unacknowledged_count`가 해당 MQ 노드에서 `1`로 증가하는 것을 확인했습니다.\\\n• 테스트 종료 후 NACK + requeue로 메시지를 반환하여 `Unacked 0`으로 복구했습니다.\\\n• 데이터 없음은 0과 구분해서 해석합니다.",
+              "legend_columns": [
+                "avg",
+                "min",
+                "max",
+                "value",
+                "sum"
+              ],
+              "legend_layout": "auto",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "ACK 대기 메시지",
+                      "formula": "query1"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "query1",
+                      "query": "max:aws.amazonmq.message_unacknowledged_count{broker:emr-platform-prod-mq} by {node}.rollup(max, 60)"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "line_type": "solid",
+                    "line_width": "normal",
+                    "order_by": "values",
+                    "palette": "dog_classic"
+                  }
+                }
+              ],
+              "show_legend": true,
+              "title": "MQ 노드별 ACK 대기 메시지 수",
+              "title_align": "left",
+              "title_size": "16",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 소비 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                },
+                {
+                  "label": "워커 오류 로그",
+                  "link": "/logs?query=env%3Aprod%20(service%3Avalidation-agent%20OR%20service%3Acertificate-api)%20status%3Aerror"
+                }
+              ],
+              "description": "MQ 노드별 소비자 수를 표시합니다.\n시간 집계는 합계가 아니라 구간 최대값을 사용합니다.\n조회 기간이 길어지면 표시 구간이 60초보다 커질 수 있습니다.\n\n소비자 수는 Pod 수와 다르며, 연결만으로 정상 처리를 보장하지 않습니다.\n2026-09-17 13:10 KST의 CloudWatch 값 3·3·0과 대조했고,\n하루 조회에서도 해당 구간의 값이 유지되는 것을 확인했습니다.",
+              "legend_columns": [
+                "avg",
+                "min",
+                "max",
+                "value",
+                "sum"
+              ],
+              "legend_layout": "auto",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "소비자 수",
+                      "formula": "query1"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "query1",
+                      "query": "max:aws.amazonmq.consumer_count{broker:emr-platform-prod-mq} by {node}.rollup(max, 60)"
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "line_type": "solid",
+                    "line_width": "normal",
+                    "order_by": "values",
+                    "palette": "dog_classic"
+                  }
+                }
+              ],
+              "show_legend": true,
+              "title": "MQ 노드별 소비자 수 · 구간 최대값",
+              "title_align": "left",
+              "title_size": "16",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 6,
+              "x": 0,
+              "y": 3
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 38,
+        "width": 12,
+        "height": 7
+      }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_orange",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "재시도·중복",
+        "title_align": "left",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 소비 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                },
+                {
+                  "label": "워커 오류 로그",
+                  "link": "/logs?query=env%3Aprod%20(service%3Avalidation-agent%20OR%20service%3Acertificate-api)%20status%3Aerror"
+                }
+              ],
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "재전달 건수",
+                      "formula": "q1"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q1",
+                      "query": "sum:emr.async_job.redelivered{env:prod} by {job_type}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "브로커 재전달 · 건",
+              "title_align": "left",
+              "title_size": "16",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 4,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 소비 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                },
+                {
+                  "label": "워커 오류 로그",
+                  "link": "/logs?query=env%3Aprod%20(service%3Avalidation-agent%20OR%20service%3Acertificate-api)%20status%3Aerror"
+                }
+              ],
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "버려진 결과",
+                      "formula": "q1"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q1",
+                      "query": "sum:emr.async_job.result_ignored{env:prod} by {job_type,reason}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "버려진 결과(중복·늦음·모르는 job) · 건",
+              "title_align": "left",
+              "title_size": "16",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 4,
+              "x": 4,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "RabbitMQ 소비 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20operation_name%3Arabbitmq.process"
+                },
+                {
+                  "label": "워커 오류 로그",
+                  "link": "/logs?query=env%3Aprod%20(service%3Avalidation-agent%20OR%20service%3Acertificate-api)%20status%3Aerror"
+                }
+              ],
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "발행 건수",
+                      "formula": "q1"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "q1",
+                      "query": "sum:emr.async_job.publish{env:prod} by {job_type,outcome}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "요청 발행 성공·실패 · 건",
+              "title_align": "left",
+              "title_size": "16",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 3,
+              "width": 4,
+              "x": 8,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "background_color": "gray",
+              "content": "**reason 뜻**  already_terminal = 이미 끝난 job에 온 중복·늦은 결과 · job_not_found = DB에 없는 jobId · out_of_contract = 계약 밖 status",
+              "font_size": "14",
+              "has_padding": true,
+              "show_tick": false,
+              "text_align": "left",
+              "type": "note",
+              "vertical_align": "center"
+            },
+            "layout": {
+              "height": 2,
+              "width": 12,
+              "x": 0,
+              "y": 3
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 45,
+        "width": 12,
+        "height": 6
+      }
+    }
+  ]
+}

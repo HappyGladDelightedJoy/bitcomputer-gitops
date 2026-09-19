@@ -1,0 +1,21 @@
+[
+  {
+    "name": "[EMR prod] Deployment 가용 파드 부족 지속",
+    "type": "query alert",
+    "query": "min(last_15m):max:k8s.deployment.desired{env:prod} by {kube_deployment} - max:k8s.deployment.available{env:prod} by {kube_deployment} > 0",
+    "message": "{{kube_deployment.name}} 의 가용 파드가 15분 내내 요청 수보다 {{value}}개 적다(롤아웃 중 잠깐 부족한 것은 걸리지 않는다).\n\n- 어디서 보나: 구성요소 상세 https://ap1.datadoghq.com/dashboard/epw-mvs-y48, Kubernetes Production https://ap1.datadoghq.com/dashboard/ihh-6ek-rvc\n- 원인 후보: Pending(스케줄 불가), CrashLoop(재시작), Readiness 실패. 로그 `@k8s.resource.name:events @object.type:Warning` 로 사유 확인\n\n@sns-emr-platform-prod-observability-alarms",
+    "tags": [
+      "dashboard:components",
+      "dashboard:k8s-overview",
+      "env:prod",
+      "service:emr"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 0
+      },
+      "notify_no_data": false,
+      "require_full_window": true
+    }
+  }
+]
