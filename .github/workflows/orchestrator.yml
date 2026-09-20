@@ -6,6 +6,7 @@ on:
     paths:
       - collectors/orchestrator/**
       - envs/prod/observability/orchestrator/**
+      - argocd/platform-otel-orchestrator-*.yaml
       - argocd/staged/platform-otel-orchestrator-*.yaml
       - scripts/validate-orchestrator.py
       - tests/test_orchestrator.py
