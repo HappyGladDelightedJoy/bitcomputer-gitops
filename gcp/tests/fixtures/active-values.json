@@ -1,0 +1,57 @@
+{
+  "projectId": "emr-dr-example",
+  "appEnabled": true,
+  "namespace": "bitcomputer",
+  "replicas": 2,
+  "images": {
+    "frontend": "asia-northeast3-docker.pkg.dev/emr-dr-example/emr-images/frontend@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "springBoot": "asia-northeast3-docker.pkg.dev/emr-dr-example/emr-images/spring-boot@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "sqlProxy": "asia-northeast3-docker.pkg.dev/emr-dr-example/emr-mirror/cloud-sql-proxy@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "autoscaling": {
+    "enabled": true,
+    "minReplicas": 2,
+    "maxReplicas": 6,
+    "targetCPUUtilizationPercentage": 70
+  },
+  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "chartVersion": "0.3.0",
+  "registry": "asia-northeast3-docker.pkg.dev/emr-dr-example/emr-charts",
+  "serviceAccount": {
+    "name": "bitcomputer",
+    "email": "emr-dr-app@emr-dr-example.iam.gserviceaccount.com"
+  },
+  "secret": {
+    "id": "emr-platform-dr-app",
+    "refreshInterval": "1m"
+  },
+  "eso": {
+    "namespace": "external-secrets",
+    "serviceAccount": "external-secrets",
+    "email": "emr-platform-dr-eso@emr-dr-example.iam.gserviceaccount.com"
+  },
+  "sql": {
+    "instance": "emr-platform-dr-mysql",
+    "connectionName": "emr-dr-example:asia-northeast3:emr-platform-dr-mysql",
+    "database": "emr"
+  },
+  "redis": {
+    "host": "10.90.1.2",
+    "port": 6379
+  },
+  "filestore": {
+    "ip": "10.90.2.2",
+    "share": "emr",
+    "instance": "emr-dr-files",
+    "location": "asia-northeast3",
+    "zone": "asia-northeast3-a",
+    "capacity": "1024Gi",
+    "gkeVersion": "1.34.0-gke.1000000"
+  },
+  "gateway": {
+    "hostname": "emr.example.com",
+    "addressName": "emr-dr-https",
+    "certificateMap": "emr-dr-https",
+    "securityPolicy": "emr-dr-edge"
+  }
+}

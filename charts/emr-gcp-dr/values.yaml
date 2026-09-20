@@ -1,0 +1,42 @@
+projectId: ''
+appEnabled: false
+replicas: 2
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+revision: ''
+images:
+  frontend: ''
+  springBoot: ''
+  sqlProxy: ''
+serviceAccount:
+  name: bitcomputer
+  email: ''
+secret:
+  id: ''
+  refreshInterval: 1m
+eso:
+  namespace: external-secrets
+  serviceAccount: external-secrets
+  email: ''
+sql:
+  connectionName: ''
+  database: bitcomputer
+redis:
+  host: ''
+  port: 6378
+filestore:
+  gkeVersion: ''
+  ip: ''
+  share: emr
+  instance: ''
+  location: ''
+  zone: ''
+  capacity: 1024Gi
+gateway:
+  hostname: ''
+  addressName: ''
+  certificateMap: ''
+  securityPolicy: ''

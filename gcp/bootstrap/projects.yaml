@@ -1,0 +1,121 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "argoproj.io/v1alpha1",
+      "kind": "AppProject",
+      "metadata": {
+        "name": "gcp-bootstrap",
+        "namespace": "argocd"
+      },
+      "spec": {
+        "sourceRepos": [
+          "https://asia-northeast3-git.developerconnect.dev/emr-dr-example/emr-platform-dr-github/bitcomputer-gitops",
+          "asia-northeast3-docker.pkg.dev/emr-dr-example/emr-charts"
+        ],
+        "destinations": [
+          {
+            "server": "https://kubernetes.default.svc",
+            "namespace": "argocd"
+          }
+        ],
+        "clusterResourceWhitelist": [],
+        "namespaceResourceWhitelist": [
+          {
+            "group": "argoproj.io",
+            "kind": "Application"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "argoproj.io/v1alpha1",
+      "kind": "AppProject",
+      "metadata": {
+        "name": "gcp-app",
+        "namespace": "argocd"
+      },
+      "spec": {
+        "sourceRepos": [
+          "https://asia-northeast3-git.developerconnect.dev/emr-dr-example/emr-platform-dr-github/bitcomputer-gitops",
+          "asia-northeast3-docker.pkg.dev/emr-dr-example/emr-charts"
+        ],
+        "destinations": [
+          {
+            "server": "https://kubernetes.default.svc",
+            "namespace": "bitcomputer"
+          }
+        ],
+        "clusterResourceWhitelist": [
+          {
+            "group": "",
+            "kind": "PersistentVolume"
+          },
+          {
+            "group": "",
+            "kind": "Namespace"
+          }
+        ],
+        "namespaceResourceWhitelist": [
+          {
+            "group": "*",
+            "kind": "*"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "argoproj.io/v1alpha1",
+      "kind": "AppProject",
+      "metadata": {
+        "name": "gcp-platform",
+        "namespace": "argocd"
+      },
+      "spec": {
+        "sourceRepos": [
+          "https://asia-northeast3-git.developerconnect.dev/emr-dr-example/emr-platform-dr-github/bitcomputer-gitops",
+          "asia-northeast3-docker.pkg.dev/emr-dr-example/emr-charts"
+        ],
+        "destinations": [
+          {
+            "server": "https://kubernetes.default.svc",
+            "namespace": "external-secrets"
+          }
+        ],
+        "clusterResourceWhitelist": [
+          {
+            "group": "apiextensions.k8s.io",
+            "kind": "CustomResourceDefinition"
+          },
+          {
+            "group": "rbac.authorization.k8s.io",
+            "kind": "ClusterRole"
+          },
+          {
+            "group": "rbac.authorization.k8s.io",
+            "kind": "ClusterRoleBinding"
+          },
+          {
+            "group": "admissionregistration.k8s.io",
+            "kind": "ValidatingWebhookConfiguration"
+          },
+          {
+            "group": "admissionregistration.k8s.io",
+            "kind": "MutatingWebhookConfiguration"
+          },
+          {
+            "group": "",
+            "kind": "Namespace"
+          }
+        ],
+        "namespaceResourceWhitelist": [
+          {
+            "group": "*",
+            "kind": "*"
+          }
+        ]
+      }
+    }
+  ]
+}

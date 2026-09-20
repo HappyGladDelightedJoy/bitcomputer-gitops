@@ -1,0 +1,177 @@
+{{- if gt (int .Values.autoscaling.minReplicas) (int .Values.autoscaling.maxReplicas) }}
+{{- fail "autoscaling.minReplicas must not exceed maxReplicas" }}
+{{- end }}
+{{- range $app, $port := dict "frontend" 3000 "spring-boot" 8080 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $app }}
+spec:
+  selector: {app: {{ $app }}}
+  ports:
+    - name: http
+      port: {{ $port }}
+      targetPort: http
+{{- if $.Values.appEnabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $app }}
+spec:
+  {{- if not $.Values.autoscaling.enabled }}
+  replicas: {{ $.Values.replicas }}
+  {{- end }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: {{ $app }}}
+  template:
+    metadata:
+      labels: {app: {{ $app }}}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") $ | sha256sum }}
+        emr/source-revision: {{ $.Values.revision | quote }}
+    spec:
+      {{- if eq $app "spring-boot" }}
+      serviceAccountName: {{ $.Values.serviceAccount.name }}
+      {{- else }}
+      automountServiceAccountToken: false
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        {{- if eq $app "frontend" }}
+        fsGroup: 1000
+        {{- end }}
+        seccompProfile: {type: RuntimeDefault}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels: {app: {{ $app }}}
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app: {{ $app }}}
+      {{- if eq $app "spring-boot" }}
+      initContainers:
+        - name: cloud-sql-proxy
+          restartPolicy: Always
+          image: {{ required "sqlProxy image required" $.Values.images.sqlProxy | quote }}
+          args:
+            - --private-ip
+            - --address=127.0.0.1
+            - --structured-logs
+            - --port=3306
+            - --health-check
+            - --http-address=0.0.0.0
+            - --http-port=9801
+            - {{ required "sql.connectionName required" $.Values.sql.connectionName | quote }}
+          startupProbe:
+            httpGet: {path: /startup, port: 9801}
+            failureThreshold: 60
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /liveness, port: 9801}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+      {{- end }}
+      containers:
+        - name: {{ $app }}
+          image: {{ if eq $app "spring-boot" }}{{ required "springBoot image required" $.Values.images.springBoot | quote }}{{ else }}{{ required "frontend image required" $.Values.images.frontend | quote }}{{ end }}
+          ports:
+            - name: http
+              containerPort: {{ $port }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          {{- if eq $app "spring-boot" }}
+          envFrom:
+            - configMapRef: {name: emr-dr-config}
+          env:
+            {{- range $key := list "MYSQL_USER" "MYSQL_PASSWORD" "JWT_SECRET" "SPRING_DATA_REDIS_PASSWORD" }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef: {name: emr-dr-secrets, key: {{ $key }}}
+            {{- end }}
+          startupProbe:
+            httpGet: {path: /actuator/health, port: http}
+            periodSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet: {path: /actuator/health, port: http}
+            timeoutSeconds: 5
+          volumeMounts:
+            - {name: files, mountPath: /app/certificates, subPath: certificates}
+            - {name: files, mountPath: /app/BitComputer/images, subPath: images}
+            - {name: redis-ca, mountPath: /var/run/emr-secrets, readOnly: true}
+          resources:
+            requests: {cpu: 250m, memory: 768Mi}
+            limits: {memory: 1536Mi}
+          {{- else }}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            timeoutSeconds: 5
+          volumeMounts:
+            - {name: next-cache, mountPath: /app/.next/cache}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 768Mi}
+          {{- end }}
+      {{- if eq $app "spring-boot" }}
+      volumes:
+        - name: files
+          persistentVolumeClaim: {claimName: emr-files}
+        - name: redis-ca
+          secret:
+            secretName: emr-dr-secrets
+            items:
+              - {key: redis-ca.pem, path: redis-ca.pem}
+      {{- else }}
+      volumes:
+        - name: next-cache
+          emptyDir: {}
+      {{- end }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $app }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: {{ $app }}}
+{{- if $.Values.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $app }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $app }}
+  minReplicas: {{ $.Values.autoscaling.minReplicas }}
+  maxReplicas: {{ $.Values.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $.Values.autoscaling.targetCPUUtilizationPercentage }}
+{{- end }}
+{{- end }}
+{{- end }}

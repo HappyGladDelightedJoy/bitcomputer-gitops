@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["appEnabled", "replicas", "autoscaling", "filestore"],
+  "properties": {
+    "appEnabled": {"type": "boolean"},
+    "replicas": {"type": "integer", "minimum": 1},
+    "autoscaling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "minReplicas", "maxReplicas", "targetCPUUtilizationPercentage"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "minReplicas": {"type": "integer", "minimum": 1},
+        "maxReplicas": {"type": "integer", "minimum": 1},
+        "targetCPUUtilizationPercentage": {"type": "integer", "minimum": 1}
+      }
+    },
+    "filestore": {
+      "type": "object",
+      "properties": {
+        "location": {"type": "string", "pattern": "^$|^[a-z]+(-[a-z]+)+[0-9]+(-[a-z])?$"},
+        "zone": {"type": "string", "pattern": "^$|^[a-z]+(-[a-z]+)+[0-9]+-[a-z]$"}
+      }
+    }
+  }
+}
