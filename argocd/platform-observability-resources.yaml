@@ -20,7 +20,7 @@ spec:
   project: default
 
   source:
-    repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/987622176301/ap-northeast-2/00ae91cf-9fc0-465b-bbec-9300bd790188/HappyGladDelightedJoy/bitcomputer-gitops.git
+    repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/987622176301/ap-northeast-2/a4cda868-1592-4d3b-bae8-fe5053a72700/HappyGladDelightedJoy/bitcomputer-gitops.git
     targetRevision: main
     path: platform/observability
 
