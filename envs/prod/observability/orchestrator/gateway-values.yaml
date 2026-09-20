@@ -1,4 +1,4 @@
-# 수동 검증용 객체 전용 gateway. upstream 그대로인 0.160.0 태그로 바꾸면 안 된다.
+# 객체 전용 gateway. upstream 그대로인 0.160.0 태그로 바꾸면 안 된다.
 # 이 이미지에만 manifest 최소화와 전송 실패 반환 수정이 들어 있다.
 mode: deployment
 fullnameOverride: otel-orchestrator-gateway

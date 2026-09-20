@@ -1,4 +1,6 @@
-"""Render the opt-in object path: no cluster/AWS access, no production changes."""
+"""Check automatic object collection without cluster/AWS access or production changes."""
+from collections import Counter
+from fnmatch import fnmatchcase
 from pathlib import Path
 import unittest
 
@@ -26,22 +28,42 @@ def render(role):
 
 
 class OrchestratorBoundaryTests(unittest.TestCase):
-    def test_manual_applications_are_outside_root_discovery_and_do_not_autosync(self):
-        root = yaml.safe_load((ROOT / "argocd/root-app.yaml").read_text(encoding="utf8"))
-        source = root["spec"]["source"]
-        self.assertFalse(source.get("directory", {}).get("recurse", False))
-        discovered = {doc["metadata"]["name"] for file in (ROOT / source["path"]).glob("*.yaml")
-                      for doc in yaml.safe_load_all(file.read_text(encoding="utf8")) if doc}
+    def test_bootstrap_and_root_discover_each_automatic_collector_once(self):
+        for root_path in ("bootstrap/root-app.yaml", "argocd/root-app.yaml"):
+            with self.subTest(root=root_path):
+                root = yaml.safe_load((ROOT / root_path).read_text(encoding="utf8"))
+                source = root["spec"]["source"]
+                # Do not activate unrelated staged Applications by enabling recursion.
+                self.assertFalse(source.get("directory", {}).get("recurse", False))
+                self.assertEqual(root["spec"]["syncPolicy"]["automated"],
+                                 {"prune": True, "selfHeal": True})
+                discovered = Counter(doc["metadata"]["name"]
+                                     for file in (ROOT / source["path"]).glob("*.yaml")
+                                     for doc in yaml.safe_load_all(file.read_text(encoding="utf8")) if doc)
+                for role in ("cluster", "gateway"):
+                    self.assertEqual(discovered[f"otel-orchestrator-{role}"], 1)
         for role in ("cluster", "gateway"):
             name = f"otel-orchestrator-{role}"
-            app = yaml.safe_load((ROOT / f"argocd/staged/platform-{name}.yaml").read_text(encoding="utf8"))
-            self.assertNotIn(name, discovered)
-            self.assertNotIn("automated", app["spec"]["syncPolicy"])
+            self.assertFalse((ROOT / f"argocd/staged/platform-{name}.yaml").exists())
+            app = yaml.safe_load((ROOT / f"argocd/platform-{name}.yaml").read_text(encoding="utf8"))
+            self.assertEqual(app["metadata"]["name"], name)
+            self.assertEqual(app["metadata"]["namespace"], "argocd")
+            self.assertEqual(app["spec"]["syncPolicy"]["automated"],
+                             {"prune": True, "selfHeal": True})
+            self.assertEqual(app["spec"]["destination"]["name"], "in-cluster")
             self.assertEqual(app["spec"]["destination"]["namespace"], "observability")
             source = next(s for s in app["spec"]["sources"] if s.get("chart"))
             self.assertEqual(source["helm"]["releaseName"], name)
             self.assertEqual(source["helm"]["valueFiles"],
                              [f"$values/envs/prod/observability/orchestrator/{role}-values.yaml"])
+
+    def test_orchestrator_ci_covers_active_application_changes(self):
+        workflow = yaml.load((ROOT / ".github/workflows/orchestrator.yml").read_text(encoding="utf8"),
+                             Loader=yaml.BaseLoader)
+        paths = workflow["on"]["pull_request"]["paths"]
+        for role in ("cluster", "gateway"):
+            application = f"argocd/platform-otel-orchestrator-{role}.yaml"
+            self.assertTrue(any(fnmatchcase(application, pattern) for pattern in paths), application)
 
     def test_cluster_only_reads_objects_and_exports_to_isolated_gateway(self):
         docs = render("cluster")

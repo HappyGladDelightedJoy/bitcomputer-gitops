@@ -1,11 +1,13 @@
-# 먼저 수정 이미지를 ECR에 게시하고 객체 endpoint를 만든 뒤 수동 적용·Sync한다.
+# root가 재구축 때 자동 생성·Sync한다. 기존 지표·로그·트레이스 수집과 독립된 객체 경로다.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: otel-orchestrator-gateway
+  name: otel-orchestrator-cluster
   namespace: argocd
   finalizers:
     - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
 spec:
   project: default
   sources:
@@ -13,9 +15,9 @@ spec:
       chart: opentelemetry-collector
       targetRevision: 0.173.1
       helm:
-        releaseName: otel-orchestrator-gateway
+        releaseName: otel-orchestrator-cluster
         valueFiles:
-          - $values/envs/prod/observability/orchestrator/gateway-values.yaml
+          - $values/envs/prod/observability/orchestrator/cluster-values.yaml
     - repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/987622176301/ap-northeast-2/a4cda868-1592-4d3b-bae8-fe5053a72700/HappyGladDelightedJoy/bitcomputer-gitops.git
       targetRevision: main
       ref: values
@@ -23,5 +25,8 @@ spec:
     name: in-cluster
     namespace: observability
   syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
     syncOptions:
       - CreateNamespace=true

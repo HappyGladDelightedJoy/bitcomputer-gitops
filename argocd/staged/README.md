@@ -6,7 +6,7 @@
 배포되지 않는다.
 
 전제가 갖춰지기 전에 main에 올려 두어야 하는 Application을 둔다. 현재 관측
-Application 네 개는 모두 `argocd/`로 이동했으며 이 경로에 보류된 Application은 없다.
+Application 여섯 개(기존 네 개와 객체 수집기 두 개)는 모두 `argocd/`에 있으며 이 경로에 보류된 Application은 없다.
 
 `git mv argocd/staged/platform-<x>.yaml argocd/`로 활성화한다. 반대로 이 경로로
 되돌리면 root가 Application을 prune하고, resource finalizer가 있으면 그 자원도
@@ -15,6 +15,7 @@ Application 네 개는 모두 `argocd/`로 이동했으며 이 경로에 보류�
 
 Node를 끌 때는 앱 계측을 먼저 끄고 롤아웃을 확인한다.
 [관측 수집 확인·롤백 절차](../../docs/observability-activation.md)를 따른다.
+객체 수집기 두 개의 중단은 [객체 수집 중단·되돌리기](../../docs/hostmap-validation.md#중단되돌리기)를 따른다.
 `scripts/check-mirror-versions.sh`는 활성 경로와 staged 경로를 모두 확인한다.
 
 ## 주의

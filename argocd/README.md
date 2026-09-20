@@ -65,8 +65,10 @@ write 권한은 어디에도 없다 — Capability Role 은 `codeconnections:Use
 | (없음) | `root` | app-of-apps 자기 자신. wave 애노테이션이 없으면 0 취급이라 상관없다 — 이미 떠 있어야 나머지가 discover 된다 |
 | 1 | `observability-resources` | 활성 경로. 관측 namespace·시크릿·DB 연결 설정 |
 | 2 | `otel-gateway` | 활성 경로. PrivateLink를 통한 Datadog 전송 |
+| 2 | `otel-orchestrator-gateway` | 활성 경로. 객체 전용 PrivateLink 전송·자동 Sync |
 | 3 | `otel-node` | 활성 경로. 노드별 OTLP 수신·kubelet·보호된 앱 로그 |
 | 3 | `otel-cluster` | 활성 경로. 클러스터 상태·이벤트·작업 DB 지표 |
+| 3 | `otel-orchestrator-cluster` | 활성 경로. Kubernetes 객체 watch/snapshot·자동 Sync |
 
 ## argocd/staged/
 

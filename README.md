@@ -53,6 +53,7 @@ charts/bitcomputer/          BitComputer 앱 전체를 담은 Helm 차트
     serviceaccounts.yaml
 envs/prod/values.yaml         테라폼 output 값 + 이미지 태그. ArgoCD multi-source 가 읽는다
 envs/prod/observability/      OTel Collector 셋의 차트 values (node · cluster · gateway)
+  orchestrator/               객체 전용 Collector 둘의 values (cluster · gateway)
 platform/                     클러스터 플랫폼 컴포넌트 중 raw 매니페스트(Gateway API CRD·
                                ClusterSecretStore·Karpenter NodePool·ECR 자격증명 CronJob)
 argocd/                       app-of-apps + 각 Application 정의
@@ -62,6 +63,10 @@ scripts/                      mirror-images.sh · check-mirror-versions.sh · ch
 .github/workflows/chart.yml   lint · template · kubeconform · 릴리스 일관성, main 병합 시 태그 생성과 차트 발행
 README.md                     이 파일
 ```
+
+객체 수집기 두 개도 `argocd/`에서 자동 배포한다. 재구축 때 ECR 이미지·객체 PrivateLink·
+ESO를 먼저 준비하면 root bootstrap 이후 별도 수동 Sync가 필요 없다.
+[객체 수집 자동 배포·확인·중단 절차](docs/hostmap-validation.md)를 따른다.
 
 ---
 

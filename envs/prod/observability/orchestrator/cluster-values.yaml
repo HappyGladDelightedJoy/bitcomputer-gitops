@@ -1,4 +1,4 @@
-# 수동 검증용 객체 수집. 기존 otel-cluster의 지표·로그·DB 수집을 복제하지 않는다.
+# 객체 전용 수집. 기존 otel-cluster의 지표·로그·DB 수집을 복제하지 않는다.
 mode: deployment
 fullnameOverride: otel-orchestrator-cluster
 image:

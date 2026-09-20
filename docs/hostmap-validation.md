@@ -1,6 +1,8 @@
-# Host Map 객체 수집 검증과 활성화
+# Kubernetes 객체 수집 자동 배포와 Host Map 검증
 
-이 구성은 기존 OTel 수집을 교체하지 않고 Host Map에 필요한 Kubernetes 객체 정보를 시험하는 추가 경로다. 두 Application은 `argocd/staged/`에 있고 자동 Sync도 꺼져 있다. **PR 병합만으로 Collector가 배포되거나 Host Map이 완성되지 않는다.**
+이 구성은 기존 OTel 수집을 유지하면서 Kubernetes 객체 정보를 추가 전송한다. 두 Application은 `argocd/` 최상위에 있으며 자동 Sync·selfHeal·prune을 사용한다. **main에 반영되면 기존 root가 두 Application을 자동 관리하고, 다음 재구축에서도 root bootstrap 이후 별도 수동 적용·Sync 없이 배포한다.** root의 재귀 탐색은 켜지 않으므로 다른 staged Application은 활성화되지 않는다.
+
+자동 배포는 수집기 누락을 방지하는 변경이다. Kubernetes Explorer의 객체 수신과 native Host Map의 Pod·CPU 연결은 별도 검증 대상이며, 자동 배포만으로 Host Map 완성을 보장하지 않는다. 기존 수동 Application과 이름·namespace·Helm releaseName이 같으므로 별도 복제본을 만들지 않는다. Collector values의 설정·이미지·RBAC·자원 요청은 그대로 유지한다.
 
 ## 변경 범위
 
@@ -11,7 +13,7 @@ Kubernetes API (get/list/watch)
  → otel-orchestrator-cluster (stock Contrib 0.160.0)
  → otel-orchestrator-gateway (객체 전용 수정 distribution)
  → orchestrator.ap1.datadoghq.com PrivateLink
- → Kubernetes Explorer / Host Map
+ → Kubernetes Explorer 객체 표시 → Host Map 연결은 아래 기준으로 별도 검증
 ```
 
 기존 세 Collector의 values, 활성 Application, 앱 계측, Firehose/Metric Streams, 기존 대시보드/알림을 바꾸지 않는다. 새 객체 Collector는 앱 메트릭·로그·트레이스, DB query, Kubernetes 이벤트를 수집하지 않는다. 기존 Event·Argo·Gateway 로그는 원래 경로에서 계속 수집한다.
@@ -65,13 +67,13 @@ python3 tests/runtime_orchestrator.py --binary collectors/orchestrator/.build/di
 
 Linux Docker 검증을 생략했다면 그 검사를 통과했다고 기록하지 않는다. 이 시험은 Datadog backend의 Host Map 표시 성공을 증명하지 않는다.
 
-## 실제 시험 준비 — PR 검증과 별도 단계
+## 재구축 전 준비 — 자동 배포의 선행 조건
 
-기존 수집 설정을 변경하기 전에 다음 추가 경로만 활성화해 화면을 확인할 수 있다. 현재는 활성화하지 않은 상태다.
+다음 항목을 root bootstrap 전에 준비한다. Application 자동 Sync가 AWS endpoint 생성, ECR 이미지 게시, API key 발급을 대신하지는 않는다. 재구축 시 이미 남아 있는 이미지·시크릿은 재사용한다.
 
-1. 대상 계정 `987622176301`, 클러스터 `emr-platform-prod`인지 확인한다. infra plan은 기존 리소스 교체 없이 orchestrator endpoint 1개만 추가해야 한다.
+1. 대상 계정 `987622176301`, 클러스터 `emr-platform-prod`인지 확인한다. infra에서 orchestrator endpoint가 활성화되어 있는지 plan으로 확인한다. 이 GitOps 자동 배포 변경 자체는 AWS 리소스를 추가하거나 교체하지 않는다.
 2. endpoint가 Available이고 Private DNS가 `orchestrator.ap1.datadoghq.com`에 연결됐는지 확인한다. B subnet Pod는 VPC 내부로 A/C endpoint를 사용한다. TLS hostname 검증을 끄지 않는다.
-3. `orchestrator` workflow를 **main에서 수동 실행**한다. 최초에는 publish=false로 검사하고, 게시할 때 publish=true를 선택한다. 빌드/검증된 artifact만 기존 `AWS_MIRROR_ROLE_ARN`으로 ECR에 게시한다. 동일 태그가 있으면 config digest를 비교해 일치할 때만 재사용하며 불일치하면 덮어쓰지 않고 실패한다. 소스/도구 변경으로 artifact가 달라지면 VERSION과 gateway image tag를 함께 올린다.
+3. ECR에 기존 Helm chart `0.173.1`, Contrib 이미지 `0.160.0`, 객체 gateway 이미지 `0.160.0-hostmap.1`이 있는지 확인한다. 객체 이미지가 없거나 소스를 변경했을 때만 `orchestrator` workflow를 **main에서 수동 실행**한다. 최초에는 publish=false로 검사하고, 게시할 때 publish=true를 선택한다. 빌드/검증된 artifact만 기존 `AWS_MIRROR_ROLE_ARN`으로 ECR에 게시한다. 동일 태그가 있으면 config digest를 비교해 일치할 때만 재사용하며 불일치하면 덮어쓰지 않고 실패한다. 소스/도구 변경으로 artifact가 달라지면 VERSION과 gateway image tag를 함께 올린다.
 4. 노드별 CPU/메모리 requests 여유와 Pod IP 여유를 확인한다. 새 Pod 때문에 기존 앱이 Pending이 되거나 불필요한 scale-out이 발생하지 않도록 시험 전에 확인한다.
 5. 기존 대시보드/모니터 설정과 최근 수집 상태를 저장한다. 앱 요청 수·오류율·지연, 로그/Trace 최근 시각, 기존 Collector 큐/전송 실패, 기존 Pod/Node 수를 기록한다. 트래픽이 다른 구간의 단순 총합을 일치 기준으로 삼지 않는다.
 6. 기존 ESO Secret의 존재만 확인한다. 키 값을 출력하지 않는다.
@@ -83,20 +85,25 @@ kubectl get pods -A -o wide
 kubectl -n argocd get applications
 ```
 
-## 시험 경로 활성화 순서
+## 자동 배포와 재구축 후 확인
 
-이미지와 endpoint 준비 후 gateway → cluster 순서다. 현재 staged Application의 values ref는 main이다. PR을 merge하기 전에 시험하려면 복사한 Application의 **values source targetRevision만 검토한 PR head SHA로 고정**한 후 적용한다. 이를 main으로 착각해 시험하지 않는다. 기존 Application은 수정하지 않는다.
+기존 bootstrap 절차로 root Application을 적용한다. root가 `argocd/`에서 두 Application을 발견하고, 각 Application의 자동 Sync가 Collector를 배포한다. 이미 root가 실행 중이라면 변경이 main에 반영된 뒤 root의 자동 동기화로 적용된다.
 
 ```bash
-kubectl apply -f argocd/staged/platform-otel-orchestrator-gateway.yaml
-# Argo CD에서 otel-orchestrator-gateway를 수동 Sync, Ready 확인
-kubectl -n observability rollout status deployment/otel-orchestrator-gateway
-kubectl apply -f argocd/staged/platform-otel-orchestrator-cluster.yaml
-# Argo CD에서 otel-orchestrator-cluster를 수동 Sync, Ready 확인
-kubectl -n observability rollout status deployment/otel-orchestrator-cluster
+# 최초 재구축 때만, 기존 cluster-in-cluster/AppProject 준비 후 실행
+kubectl apply -f bootstrap/root-app.yaml
+# Application과 Deployment 생성 여부부터 확인한다. 없으면 root의 Sync 오류를 조사한다.
+kubectl -n argocd get applications otel-orchestrator-gateway otel-orchestrator-cluster
+kubectl -n observability get deployments otel-orchestrator-gateway otel-orchestrator-cluster
+kubectl -n observability rollout status deployment/otel-orchestrator-gateway --timeout=5m
+kubectl -n observability rollout status deployment/otel-orchestrator-cluster --timeout=5m
 ```
 
-apply는 Application 생성이며 autosync가 없으므로 이것만으로 Pod가 뜨지 않는다. main OIDC 역할로 PR branch에서 이미지를 게시할 수 없다. merge 전 시험에 필요한 이미지 준비는 검증 artifact와 별도의 승인된 게시 경로가 필요하다. PR CI는 이미지 게시나 위 명령을 실행하지 않는다.
+Application 생성 순서는 기존 observability-resources의 wave 1 → gateway의 wave 2 → cluster의 wave 3이다. **Application의 wave는 자식 Pod의 Ready를 기다리는 배포 장벽이 아니다.** gateway나 ESO Secret이 아직 준비되지 않았다면 Pod 상태와 전송 재시도를 함께 확인한다. 기존 cluster→gateway 전송은 `max_elapsed_time: 0s`로 재시도하며, 제한된 큐가 무한한 데이터를 보존하는 것은 아니다.
+
+두 Application의 Synced·Healthy만으로 Datadog 수신을 판단하지 않는다. endpoint DNS/TLS, Collector 전송 실패·큐 적체, Explorer의 최신 객체 UID와 아래 비교 기준까지 확인한다. 기존 수동 배포가 있다면 Application/Deployment UID와 Pod 시작 시각을 전후 비교해 중복 생성·불필요한 재시작 여부도 확인한다.
+
+PR CI는 이미지 게시나 클러스터 배포를 실행하지 않는다. main OIDC 역할로 PR branch에서 이미지를 게시할 수 없다. main 반영 전 시험이 필요하면 검증 대상 SHA와 게시된 이미지를 명시하고 기존 운영 경로와 구분한다.
 
 별도 시험 namespace만 보이는 Map 필터를 사용할 수 있지만, Node는 cluster-scoped이고 실제 cluster UID를 유지한다. 화면 필터를 완전한 데이터 격리로 취급하거나 가짜 UID를 넣어 연결 성공을 가장하지 않는다.
 
@@ -123,19 +130,18 @@ Host Map 표시 검사에 합격한 뒤 별도 시험 워크로드로 진행한�
 
 합격 기록: 부하 발생 → HPA desired 증가 → Pod 생성/Pending → Karpenter NodeClaim/Node 생성 → Ready/Pod 배치. 실제로 발생하지 않은 단계를 CPU 그래프만 보고 추정하지 않는다. 일시적 Pending은 Map 갱신 사이에서 사라질 수 있어 기존 이벤트 로그도 함께 확인한다.
 
-## 시험 중단·정리
+## 중단·되돌리기
 
-문제가 생기면 객체 수집기부터 중단하고 gateway 큐가 비워지는지 확인한다. autosync가 없으므로 두 신규 Deployment만 중단할 수 있다. 기존 otel-cluster/node/gateway는 건드리지 않는다.
+자동 Sync·selfHeal을 켠 뒤에는 `kubectl scale`이나 Application 삭제만으로 지속 중단할 수 없다. 각 Application 또는 root가 Git 상태로 되돌린다. 기존 otel-cluster/node/gateway를 수정하지 않고 다음 순서로 객체 경로만 중단한다.
 
-```bash
-kubectl -n observability scale deployment/otel-orchestrator-cluster --replicas=0
-# gateway 자체 지표의 exporter queue_size=0 및 전송 오류 해소 확인 후
-kubectl -n observability scale deployment/otel-orchestrator-gateway --replicas=0
-# 완전히 정리할 때에는 아래 두 신규 Application만 삭제
-kubectl -n argocd delete application otel-orchestrator-cluster otel-orchestrator-gateway
-```
+자동 배포 계약 테스트는 두 수집기의 활성 상태를 요구한다. 아래 중단 변경은 각 단계에서 해당 테스트도 의도한 중단 정책에 맞게 함께 수정·검증하여 반영한다.
 
-finalizer가 신규 자원만 정리한다. queue가 남은 채 gateway Pod를 삭제하면 emptyDir 데이터도 사라진다. Datadog에 이미 수신된 객체/태그는 즉시 삭제되는 것이 아니므로 종료된 객체가 사라지는 시점도 확인한다. AWS endpoint 삭제는 별도 Terraform plan으로 판단하며 기존 endpoint·ESO Secret을 삭제하지 않는다.
+1. `argocd/platform-otel-orchestrator-cluster.yaml`을 Git에서 staged로 되돌려 main에 반영한다. root의 prune과 기존 finalizer가 객체 수집기만 정리한 것을 확인한다. 이때 수집기의 메모리 큐·batch에 남은 정보는 소실될 수 있다.
+2. gateway의 exporter queue_size=0 및 전송 오류 해소를 확인한다.
+3. `argocd/platform-otel-orchestrator-gateway.yaml`도 staged로 되돌려 main에 반영한다. root가 gateway 자원을 정리한 것을 확인한다.
+4. staged Application을 수동 시험용으로 보관하려면 `automated`도 제거한다. 다시 자동 배포하려면 두 파일을 최상위로 복귀하고 자동 Sync와 자동 배포 계약 테스트를 복구한다.
+
+finalizer는 해당 객체 수집기 자원만 정리한다. queue가 남은 채 gateway Pod를 삭제하면 emptyDir 데이터도 사라진다. Datadog에 이미 수신된 객체/태그는 즉시 삭제되는 것이 아니므로 종료된 객체가 사라지는 시점도 확인한다. AWS endpoint 삭제는 별도 Terraform plan으로 판단하며 기존 endpoint·ESO Secret을 삭제하지 않는다.
 
 ## 근거
 
