@@ -20,7 +20,7 @@ def render(chart, values, namespace='bitcomputer'):
         path = Path(directory) / 'values.json'
         path.write_text(json.dumps(values), encoding='utf-8')
         result = subprocess.run([os.environ.get('HELM_BINARY', 'helm'), 'template', 'emr-dr', str(chart),
-                                 '--namespace', namespace, '--kube-version', '1.34.0', '-f', str(path)],
+                                 '--namespace', namespace, '--kube-version', '1.35.8', '-f', str(path)],
                                 capture_output=True, text=True, encoding='utf-8', check=True)
     return [d for d in yaml.safe_load_all(result.stdout) if d]
 
@@ -39,6 +39,28 @@ class GitOpsTests(unittest.TestCase):
                 for container in spec['containers'] + spec.get('initContainers', []):
                     self.assertIn('-docker.pkg.dev/emr-dr-example/', container['image'])
                     self.assertIn('@sha256:', container['image'])
+
+    def test_cdn_only_caches_versioned_next_static_assets(self):
+        docs = render(ROOT / 'charts/emr-gcp-dr', read('gcp/tests/fixtures/active-values.json'))
+        item = lambda kind, name: next(
+            doc for doc in docs if doc['kind'] == kind and doc['metadata']['name'] == name)
+        route = item('HTTPRoute', 'emr-dr')
+        static = route['spec']['rules'][1]
+        self.assertEqual(static['matches'][0]['path'], {'type': 'PathPrefix', 'value': '/_next/static/'})
+        self.assertEqual(static['filters'][0]['type'], 'ExtensionRef')
+        self.assertEqual(static['filters'][0]['extensionRef'], {
+            'group': 'networking.gke.io', 'kind': 'GCPHTTPFilter', 'name': 'frontend-static-cdn'})
+        policy = item('GCPHTTPFilter', 'frontend-static-cdn')['spec']['cachePolicy']
+        self.assertEqual(policy['cacheMode'], 'CACHE_ALL_STATIC')
+        self.assertFalse(policy['cacheKeyPolicy']['includeQueryString'])
+        self.assertNotIn('filters', route['spec']['rules'][0])
+        self.assertNotIn('filters', route['spec']['rules'][2])
+
+    def test_cdn_rejects_unsupported_gke_version(self):
+        values = read('gcp/tests/fixtures/active-values.json')
+        values['filestore']['gkeVersion'] = '1.35.2-gke.1750999'
+        with self.assertRaises(subprocess.CalledProcessError):
+            render(ROOT / 'charts/emr-gcp-dr', values)
 
     def test_standby_has_no_app_compute_and_still_has_retained_storage(self):
         values = read('gcp/tests/fixtures/active-values.json')

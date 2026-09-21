@@ -40,3 +40,8 @@ gateway:
   addressName: ''
   certificateMap: ''
   securityPolicy: ''
+  cdn:
+    enabled: false
+    cacheMode: CACHE_ALL_STATIC
+    defaultTTL: 24h
+    serveWhileStale: 24h

@@ -8,7 +8,7 @@ spec:
   sources:
   - repoURL: asia-northeast3-docker.pkg.dev/emr-dr-example/emr-charts
     chart: emr-gcp-dr
-    targetRevision: 0.3.0
+    targetRevision: 0.4.0
     helm:
       releaseName: emr-dr
       valueFiles:

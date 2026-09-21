@@ -34,6 +34,19 @@ spec:
         - name: spring-boot
           port: 8080
     - matches:
+        - path: {type: PathPrefix, value: /_next/static/}
+{{- if .Values.gateway.cdn.enabled }}
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: networking.gke.io
+            kind: GCPHTTPFilter
+            name: frontend-static-cdn
+{{- end }}
+      backendRefs:
+        - name: frontend
+          port: 3000
+    - matches:
         - path: {type: PathPrefix, value: /}
       backendRefs:
         - name: frontend
