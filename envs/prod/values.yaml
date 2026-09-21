@@ -61,9 +61,9 @@ serviceAccounts:
 # bitcomputer.image 헬퍼가 막는다.
 apps:
   spring-boot:
-    image: { tag: "sha-753194f" }
+    image: { tag: "sha-d916d80" }
   frontend:
-    image: { tag: "sha-d0d80f4" }
+    image: { tag: "sha-d916d80" }
   llm-gateway:
     image: { tag: "sha-d0d80f4" }
   prescription-api:
