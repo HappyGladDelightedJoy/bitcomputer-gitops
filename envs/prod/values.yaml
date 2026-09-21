@@ -61,26 +61,26 @@ serviceAccounts:
 # bitcomputer.image 헬퍼가 막는다.
 apps:
   spring-boot:
-    image: { tag: "sha-80cf49e" }
+    image: { tag: "sha-4a935cd" }
   frontend:
-    image: { tag: "sha-d916d80" }
+    image: { tag: "sha-4a935cd" }
   llm-gateway:
-    image: { tag: "sha-d0d80f4" }
+    image: { tag: "sha-4a935cd" }
   prescription-api:
-    image: { tag: "sha-d0d80f4" }
+    image: { tag: "sha-4a935cd" }
   certificate-api:
-    image: { tag: "sha-d0d80f4" }
+    image: { tag: "sha-4a935cd" }
   validation-agent:
-    image: { tag: "sha-d0d80f4" }
+    image: { tag: "sha-4a935cd" }
   xraygraph:
-    image: { tag: "sha-d0d80f4" }
+    image: { tag: "sha-4a935cd" }
   flask-radiology:
-    image: { tag: "sha-d0d80f4" }
+    image: { tag: "sha-4a935cd" }
 
 seed:
   data:
     # 새 DB와 스토리지에 상병·처방 코드와 추천 그래프를 초기 적재한다.
     enabled: true
-    image: { tag: "sha-d0d80f4" }
+    image: { tag: "sha-4a935cd" }
   xray:
     enabled: true
