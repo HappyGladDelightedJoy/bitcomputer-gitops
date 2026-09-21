@@ -108,6 +108,11 @@ class GitOpsTests(unittest.TestCase):
         self.assertNotIn('kubectl', raw)
         self.assertNotIn('secrets.', raw)
 
+    def test_chart_ci_does_not_validate_helm_values_as_kubernetes_resources(self):
+        raw = (ROOT / '.github/workflows/chart.yml').read_text(encoding='utf-8')
+        self.assertIn("! -path 'platform/gcp/*/values.yaml'", raw)
+        self.assertIn('xargs -0 kubeconform', raw)
+
 
 if __name__ == '__main__':
     unittest.main()
