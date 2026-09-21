@@ -11,3 +11,10 @@ data:
   {{- range $key, $value := .Values.config }}
   {{ $key }}: {{ $value | quote }}
   {{- end }}
+  {{- /* redis.tls.enabled 가 꺼져 있으면(기본) 이 키 자체가 렌더되지 않는다 -
+       REDIS_TLS: "false" 를 적어 두는 대신 키를 아예 뺀다. envFrom 이 참조하는
+       ConfigMap 쪽 계약이라 앱은 os.environ.get("REDIS_TLS")·System.getenv 로
+       빈 값과 false 를 구분하지 않는다. */}}
+  {{- if .Values.redis.tls.enabled }}
+  REDIS_TLS: "true"
+  {{- end }}
