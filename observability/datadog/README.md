@@ -46,6 +46,34 @@ Datadog → Dashboards → New Dashboard → 설정 → Import dashboard JSON �
 | components | `epw-mvs-y48` | EMR · 구성요소 상세 조사 | 구성요소별 네이티브 메트릭·표·요청 증거로 상세 조사한다 | `components.json` |
 | access-audit | `9dj-578-xh6` | 접근 제어·감사 (CloudTrail · EKS Audit · KMS) | 접근 거부·권한 변경·보안 경계 변경을 감지한다 | `access-audit.json` |
 | k8s-overview | `ihh-6ek-rvc` | Kubernetes Production | 클러스터 전체 파드·노드 상태와 자원 사용을 본다 | `k8s-overview.json` |
+| security-events | `ruj-xe9-zex` | EMR · 보안 이벤트 | 계정 경계·운영자 접근·클러스터 감사·WAF 보안 신호를 한 화면에서 본다 (2026-09-21 추가) | `security-events.json` |
+
+## 보안 이벤트 대시보드 (2026-09-21)
+
+`security-events.json` 은 `EMR · 보안 이벤트`(`ruj-xe9-zex`) 의 정의다. 묶음 넷: ① 계정 경계(CloudTrail) → ② 운영자 접근·차단된 통신 → ③ 클러스터(EKS 감사) → ④ WAF.
+
+### 읽을 때 반드시 알 것 — `emr.logs.*` 는 건수가 아니다
+
+`emr.logs.*` 계열은 Datadog 에 **분당 상수 1** 로 들어온다(avg·max·min 이 모두 1 로 확인됨). CloudWatch 메트릭 필터는 로그 1건당 1 을 내지만 그 합(Sum)이 아니라 상수 1 이 Metric Stream 으로 넘어왔다. 따라서 `sum:emr.logs.*{...}.as_count()` 는 **이벤트가 한 번이라도 발생한 분(minute)의 수** 다.
+
+- 검산: 2026-09-20T22:15Z~09-21T08:28Z(612분) 구간에서 Datadog 289, CloudWatch 실제 1,735건.
+- 그래서 ①②③ 묶음은 **언제 발생했는가** 만 판단하고, 정확한 건수는 CloudWatch(메트릭 필터 · Logs Insights)에서 본다. 위젯 제목은 "발생 분 수", 드릴다운 링크는 CloudWatch 쪽으로 건다.
+- 고치려면 CloudWatch 메트릭 필터가 Sum 을 내도록 바꾸거나, Metric Stream 의 통계(Sum) 선택을 다시 보아야 한다. 이 PR 에서는 건드리지 않았다.
+
+`aws.wafv2.*` 는 이 문제가 없다. 실제 요청 수가 들어온다.
+
+### WAF `rule:all` 중복 집계
+
+`rule` 태그에는 WebACL 전체 합계인 `all` 이 개별 규칙과 함께 들어온다. 두 것을 더하면 중복이다.
+
+- 합계 위젯: `{...,rule:all,!country:*,!device:*,!labelname:*,!managedrulegroup:*,!managedrulegrouprule:*}`
+- 규칙별 위젯: `{...,rule:*,!rule:all,...} by {rule}`
+- `allowed_requests` 는 규칙별로 쪼개지지 않는다(WebACL 기본 허용이 한 행으로만 들어온다). 규칙별 표에는 차단과 COUNT 만 넣었다.
+- `aws.wafv2.block_rule_match` · `count_rule_match` 는 값은 있으나 `rule` 태그가 항상 `N/A` 라 규칙별 분해에 쓸 수 없다.
+
+### 모니터
+
+`dashboard:security-events` 태그가 붙은 모니터는 아직 없다. `manage_status` 위젯은 `tag:"dashboard:security-events" OR tag:"dashboard:access-audit"` 로 잡아, 기존 표시 전용 모니터 2개(CloudTrail AccessDenied 급증, EKS 감사 Forbidden 급증)를 보여준다.
 
 ## 모니터 (2026-09-18)
 

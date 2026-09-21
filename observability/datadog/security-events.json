@@ -1,0 +1,688 @@
+{
+  "title": "EMR · 보안 이벤트",
+  "description": "prod(aws_account:987622176301) 보안 신호를 한 화면에서 본다. 계정 경계(CloudTrail) · 운영자 접근과 차단된 통신 · 클러스터 감사(EKS) · WAF 순서. emr.logs.* 는 Datadog 에 분당 상수 1 로 들어오므로 건수가 아니라 이벤트가 발생한 분의 수이며, 정확한 건수는 CloudWatch 에서 본다. aws.wafv2.* 는 실제 요청 수다.",
+  "reflow_type": "fixed",
+  "widgets": [
+    {
+      "definition": {
+        "background_color": "white",
+        "content": "**EMR · 보안 이벤트** — prod(`aws_account:987622176301`) 범위만 본다. 위에서 아래로 **① 계정 경계 → ② 운영자 접근·차단된 통신 → ③ 클러스터 → ④ WAF** 순서로, 증상(발생 여부·시점)을 먼저 보고 원인과 정확한 건수는 드릴다운 링크에서 확인한다.\n\n**주의 — `emr.logs.*` 는 건수가 아니다.** Datadog 에 들어오는 값이 **분당 항상 1** 로 고정되어 있다(avg·max·min 이 모두 1). CloudWatch 메트릭 필터는 로그 1건당 1 을 내지만, 그 합(Sum)이 아니라 상수 1 이 Metric Stream 으로 넘어왔다. 따라서 `sum:...as_count()` 는 이벤트 건수가 아니라 **이벤트가 한 번이라도 발생한 분(minute)의 수** 다. ①②③ 묶음의 숫자는 전부 그렇게 읽어야 한다. **정확한 건수는 CloudWatch(메트릭 필터 · Logs Insights)에서 본다.** 이 화면은 \"언제 무엇이 발생했는가\" 와 \"어디로 가서 세면 되는가\" 를 담당한다.\n\n**각 지표가 가리키는 이벤트** (`emr.logs.*` 는 CloudTrail·EKS 감사 로그 기반, 지연 약 1분. `aws.wafv2.*` 는 CloudWatch Metric Stream, 지연 2~3분)\n- `cloud_trail_access_denied` — CloudTrail 에 AccessDenied 로 남은 API 호출\n- `cloud_trail_iam_write` — CloudTrail 의 IAM 쓰기 계열 API 호출\n- `cloud_trail_network_security_change` — 네트워크 보안 설정 변경 계열 API 호출\n- `ssm_session_start` — SSM Session Manager 세션 시작\n- `vpc_flow_reject` — VPC Flow Log 의 REJECT 레코드\n- `eks_audit_forbidden` — EKS 감사 로그에서 Forbidden 으로 거부된 API 요청\n- `eks_secret_get` — EKS 감사 로그의 Secret 조회 감사 이벤트\n- `eks_authenticator_failure` — EKS 인증(authenticator) 실패\n- `aws.wafv2.allowed_requests` / `blocked_requests` / `counted_requests` — WebACL 이 허용 / 차단 / COUNT 모드로 집계한 **요청 수**. 이쪽은 실제 값이 들어오므로 건수로 읽어도 된다.\n\n어떤 로그 패턴을 잡는지는 CloudWatch 메트릭 필터 정의가 기준이다. 이 화면은 로그 원문을 담지 않는다.\n\n**WAF 주의** — `rule` 태그에는 WebACL 전체 합계인 `all` 이 함께 들어온다. `all` 은 개별 규칙 값과 **중복 집계**되므로, 규칙별로 쪼개 보는 위젯은 `rule:*,!rule:all` 로 `all` 을 뺀다. 합계 위젯은 반대로 `rule:all` 만 쓴다. 두 값을 더하지 마라.\n\n이상하면 다음으로: [구성요소 상세 조사](https://ap1.datadoghq.com/dashboard/epw-mvs-y48) · [핵심 업무 흐름](https://ap1.datadoghq.com/dashboard/pi8-sdw-j8b)",
+        "font_size": "14",
+        "has_padding": true,
+        "show_tick": false,
+        "text_align": "left",
+        "type": "note",
+        "vertical_align": "top"
+      },
+      "layout": { "x": 0, "y": 0, "width": 12, "height": 6 }
+    },
+    {
+      "definition": {
+        "color_preference": "text",
+        "count": 50,
+        "display_format": "countsAndList",
+        "hide_zero_counts": true,
+        "last_triggered_format": "relative",
+        "query": "tag:\"dashboard:security-events\" OR tag:\"dashboard:access-audit\"",
+        "show_investigation": false,
+        "show_last_triggered": true,
+        "show_priority": false,
+        "show_status": true,
+        "sort": "status,asc",
+        "start": 0,
+        "summary_type": "monitors",
+        "title": "이 화면의 모니터",
+        "type": "manage_status"
+      },
+      "layout": { "x": 0, "y": 6, "width": 12, "height": 3 }
+    },
+    {
+      "definition": {
+        "custom_links": [
+          { "label": "CloudTrail 이벤트 기록", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudtrailv2/home?region=ap-northeast-2#/events" },
+          { "label": "CloudWatch Logs Insights (원문·건수)", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#logsV2:logs-insights" }
+        ],
+        "description": "배포 직후에 권한·네트워크 변경이 따라붙는지 시각을 맞춰 본다. 배포(`emr.deploy.count`)는 실제 건수지만 IAM·네트워크 계열은 발생한 분의 수라, 막대 높이를 서로 비교하면 안 된다. 시각이 겹치는지만 본다.",
+        "legend_layout": "horizontal",
+        "requests": [
+          {
+            "display_type": "bars",
+            "formulas": [
+              { "alias": "배포(이미지 변경, 건수)", "formula": "default_zero(a)" },
+              { "alias": "IAM Write 발생 분", "formula": "default_zero(b)" },
+              { "alias": "네트워크 보안 변경 발생 분", "formula": "default_zero(c)" }
+            ],
+            "queries": [
+              { "data_source": "metrics", "name": "a", "query": "sum:emr.deploy.count{*}.as_count()" },
+              { "data_source": "metrics", "name": "b", "query": "sum:emr.logs.cloud_trail_iam_write{aws_account:987622176301}.as_count()" },
+              { "data_source": "metrics", "name": "c", "query": "sum:emr.logs.cloud_trail_network_security_change{aws_account:987622176301}.as_count()" }
+            ],
+            "response_format": "timeseries"
+          }
+        ],
+        "show_legend": true,
+        "title": "배포(이미지 변경) · 보안 이벤트 발생 구간 겹쳐보기",
+        "type": "timeseries"
+      },
+      "layout": { "x": 0, "y": 9, "width": 12, "height": 3 }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "① 계정 경계 — 거부됐는가 · 권한과 네트워크가 바뀌었는가",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "background_color": "yellow",
+              "content": "**이 묶음의 숫자는 건수가 아니다.** `emr.logs.*` 는 Datadog 에 분당 상수 1 로 들어오므로, 합계는 **이벤트가 한 번이라도 발생한 분의 수** 다. 여기서는 **언제 발생했는가** 만 판단하고, **정확한 건수는 CloudWatch(메트릭 필터 · Logs Insights)에서** 확인한다. 각 위젯의 드릴다운 링크가 그곳으로 간다.",
+              "font_size": "13",
+              "has_padding": true,
+              "show_tick": false,
+              "text_align": "left",
+              "type": "note",
+              "vertical_align": "center"
+            },
+            "layout": { "height": 1, "width": 12, "x": 0, "y": 0 }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "custom_links": [
+                { "label": "CloudTrail 이벤트 기록", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudtrailv2/home?region=ap-northeast-2#/events" },
+                { "label": "CloudWatch 메트릭 필터(정확한 건수)", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#metricsV2" }
+              ],
+              "description": "AWS API 호출이 IAM 정책으로 거부된 이벤트가 발생한 분의 수(건수 아님). 자동화 오류인지 권한 밖 시도인지는 CloudTrail 원문에서 가른다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "conditional_formats": [
+                    { "comparator": "=", "palette": "white_on_green", "value": 0 },
+                    { "comparator": ">", "palette": "black_on_light_yellow", "value": 0 }
+                  ],
+                  "formulas": [{ "formula": "default_zero(a)" }],
+                  "queries": [
+                    { "aggregator": "sum", "data_source": "metrics", "name": "a", "query": "sum:emr.logs.cloud_trail_access_denied{aws_account:987622176301}.as_count()" }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "CloudTrail AccessDenied 발생 분 수",
+              "type": "query_value"
+            },
+            "layout": { "height": 2, "width": 4, "x": 0, "y": 1 }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "custom_links": [
+                { "label": "CloudTrail 이벤트 기록", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudtrailv2/home?region=ap-northeast-2#/events" },
+                { "label": "CloudWatch 메트릭 필터(정확한 건수)", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#metricsV2" }
+              ],
+              "description": "IAM 쓰기 계열 API 호출이 발생한 분의 수(건수 아님). 정해진 변경 창구 밖 시각에 뜨면 조사 대상이다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "conditional_formats": [
+                    { "comparator": "=", "palette": "white_on_green", "value": 0 },
+                    { "comparator": ">", "palette": "black_on_light_yellow", "value": 0 }
+                  ],
+                  "formulas": [{ "formula": "default_zero(a)" }],
+                  "queries": [
+                    { "aggregator": "sum", "data_source": "metrics", "name": "a", "query": "sum:emr.logs.cloud_trail_iam_write{aws_account:987622176301}.as_count()" }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "IAM Write 발생 분 수",
+              "type": "query_value"
+            },
+            "layout": { "height": 2, "width": 4, "x": 4, "y": 1 }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "custom_links": [
+                { "label": "CloudTrail 이벤트 기록", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudtrailv2/home?region=ap-northeast-2#/events" },
+                { "label": "CloudWatch 메트릭 필터(정확한 건수)", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#metricsV2" }
+              ],
+              "description": "보안 그룹·NACL 등 네트워크 보안 설정 변경 API 호출이 발생한 분의 수(건수 아님).",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "conditional_formats": [
+                    { "comparator": "=", "palette": "white_on_green", "value": 0 },
+                    { "comparator": ">", "palette": "black_on_light_yellow", "value": 0 }
+                  ],
+                  "formulas": [{ "formula": "default_zero(a)" }],
+                  "queries": [
+                    { "aggregator": "sum", "data_source": "metrics", "name": "a", "query": "sum:emr.logs.cloud_trail_network_security_change{aws_account:987622176301}.as_count()" }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "네트워크 보안 변경 발생 분 수",
+              "type": "query_value"
+            },
+            "layout": { "height": 2, "width": 4, "x": 8, "y": 1 }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                { "label": "CloudTrail 이벤트 기록", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudtrailv2/home?region=ap-northeast-2#/events" },
+                { "label": "CloudWatch Logs Insights (원문·건수)", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#logsV2:logs-insights" }
+              ],
+              "description": "세 가지가 언제 발생했는지를 본다. 값이 분당 1 로 고정이므로 막대 높이가 아니라 막대가 서 있는 시각을 읽는다. 세 가지가 같은 시각에 몰리면 한 주체의 연속 행동일 수 있다. 건수는 CloudTrail 에서 확인.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    { "alias": "AccessDenied", "formula": "default_zero(a)" },
+                    { "alias": "IAM Write", "formula": "default_zero(b)" },
+                    { "alias": "네트워크 보안 변경", "formula": "default_zero(c)" }
+                  ],
+                  "queries": [
+                    { "data_source": "metrics", "name": "a", "query": "sum:emr.logs.cloud_trail_access_denied{aws_account:987622176301}.as_count()" },
+                    { "data_source": "metrics", "name": "b", "query": "sum:emr.logs.cloud_trail_iam_write{aws_account:987622176301}.as_count()" },
+                    { "data_source": "metrics", "name": "c", "query": "sum:emr.logs.cloud_trail_network_security_change{aws_account:987622176301}.as_count()" }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "계정 경계 이벤트 발생 구간 (1분)",
+              "type": "timeseries"
+            },
+            "layout": { "height": 3, "width": 12, "x": 0, "y": 3 }
+          }
+        ]
+      },
+      "layout": { "x": 0, "y": 12, "width": 12, "height": 4 }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_purple",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "② 운영자 접근과 차단된 통신 — 누가 들어왔고 무엇이 막혔는가",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "background_color": "yellow",
+              "content": "**이 묶음의 숫자는 건수가 아니다.** `emr.logs.*` 는 Datadog 에 분당 상수 1 로 들어오므로, 합계는 **이벤트가 한 번이라도 발생한 분의 수** 다. 여기서는 **언제 발생했는가** 만 판단하고, **정확한 건수는 CloudWatch(메트릭 필터 · Logs Insights)에서** 확인한다.",
+              "font_size": "13",
+              "has_padding": true,
+              "show_tick": false,
+              "text_align": "left",
+              "type": "note",
+              "vertical_align": "center"
+            },
+            "layout": { "height": 1, "width": 12, "x": 0, "y": 0 }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "custom_links": [
+                { "label": "SSM Session Manager 세션 기록", "link": "https://ap-northeast-2.console.aws.amazon.com/systems-manager/session-manager/sessions?region=ap-northeast-2" },
+                { "label": "CloudTrail 이벤트 기록", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudtrailv2/home?region=ap-northeast-2#/events" }
+              ],
+              "description": "SSM Session Manager 세션 시작이 발생한 분의 수(건수 아님). 사람이 직접 붙은 시각이 변경 작업 시각과 맞는지 본다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "conditional_formats": [
+                    { "comparator": "=", "palette": "white_on_green", "value": 0 },
+                    { "comparator": ">", "palette": "black_on_light_yellow", "value": 0 }
+                  ],
+                  "formulas": [{ "formula": "default_zero(a)" }],
+                  "queries": [
+                    { "aggregator": "sum", "data_source": "metrics", "name": "a", "query": "sum:emr.logs.ssm_session_start{aws_account:987622176301}.as_count()" }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "SSM 세션 시작 발생 분 수",
+              "type": "query_value"
+            },
+            "layout": { "height": 2, "width": 6, "x": 0, "y": 1 }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "custom_links": [
+                { "label": "CloudWatch Logs Insights (원문·건수)", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#logsV2:logs-insights" },
+                { "label": "CloudWatch 메트릭 필터(정확한 건수)", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#metricsV2" }
+              ],
+              "description": "VPC Flow Log 에 REJECT 로 남은 통신이 발생한 분의 수(건수 아님). 보안 그룹·NACL 이 막은 통신이다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "conditional_formats": [
+                    { "comparator": "=", "palette": "white_on_green", "value": 0 },
+                    { "comparator": ">", "palette": "black_on_light_yellow", "value": 0 }
+                  ],
+                  "formulas": [{ "formula": "default_zero(a)" }],
+                  "queries": [
+                    { "aggregator": "sum", "data_source": "metrics", "name": "a", "query": "sum:emr.logs.vpc_flow_reject{aws_account:987622176301}.as_count()" }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "VPC Flow REJECT 발생 분 수",
+              "type": "query_value"
+            },
+            "layout": { "height": 2, "width": 6, "x": 6, "y": 1 }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                { "label": "SSM Session Manager 세션 기록", "link": "https://ap-northeast-2.console.aws.amazon.com/systems-manager/session-manager/sessions?region=ap-northeast-2" },
+                { "label": "CloudWatch Logs Insights (원문·건수)", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#logsV2:logs-insights" }
+              ],
+              "description": "세션 시작과 차단 통신이 언제 같이 일어났는지 본다. 세션 직후 REJECT 가 붙으면 작업 중 잘못된 접근일 수 있다. 막대 높이는 건수가 아니라 해당 분의 발생 여부다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    { "alias": "SSM 세션 시작", "formula": "default_zero(a)" },
+                    { "alias": "VPC Flow REJECT", "formula": "default_zero(b)" }
+                  ],
+                  "queries": [
+                    { "data_source": "metrics", "name": "a", "query": "sum:emr.logs.ssm_session_start{aws_account:987622176301}.as_count()" },
+                    { "data_source": "metrics", "name": "b", "query": "sum:emr.logs.vpc_flow_reject{aws_account:987622176301}.as_count()" }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "운영자 접근 · 차단된 통신 발생 구간 (1분)",
+              "type": "timeseries"
+            },
+            "layout": { "height": 3, "width": 12, "x": 0, "y": 3 }
+          }
+        ]
+      },
+      "layout": { "x": 0, "y": 16, "width": 12, "height": 4 }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_orange",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "③ 클러스터 — K8s API 감사(거부 · Secret 조회 · 인증)",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "background_color": "yellow",
+              "content": "**이 묶음의 숫자는 건수가 아니다.** `emr.logs.*` 는 Datadog 에 분당 상수 1 로 들어오므로, 합계는 **이벤트가 한 번이라도 발생한 분의 수** 다. 특히 `eks_secret_get` 은 거의 매분 발생해 값이 구간 길이와 같아진다. **정확한 건수는 CloudWatch(메트릭 필터 · Logs Insights)에서** 확인한다.",
+              "font_size": "13",
+              "has_padding": true,
+              "show_tick": false,
+              "text_align": "left",
+              "type": "note",
+              "vertical_align": "center"
+            },
+            "layout": { "height": 1, "width": 12, "x": 0, "y": 0 }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "custom_links": [
+                { "label": "EKS 감사 로그(CloudWatch Log groups)", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#logsV2:log-groups" },
+                { "label": "K8s Warning 이벤트 로그", "link": "/logs?query=%40k8s.resource.name%3Aevents%20%40object.type%3AWarning" }
+              ],
+              "description": "K8s API 서버가 RBAC 로 거부한 요청이 발생한 분의 수(건수 아님). 서비스어카운트 권한 부족일 수도, 권한 밖 시도일 수도 있다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "conditional_formats": [
+                    { "comparator": "=", "palette": "white_on_green", "value": 0 },
+                    { "comparator": ">", "palette": "black_on_light_yellow", "value": 0 }
+                  ],
+                  "formulas": [{ "formula": "default_zero(a)" }],
+                  "queries": [
+                    { "aggregator": "sum", "data_source": "metrics", "name": "a", "query": "sum:emr.logs.eks_audit_forbidden{aws_account:987622176301}.as_count()" }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "EKS 감사 Forbidden 발생 분 수",
+              "type": "query_value"
+            },
+            "layout": { "height": 2, "width": 4, "x": 0, "y": 1 }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "custom_links": [
+                { "label": "EKS 감사 로그(CloudWatch Log groups)", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#logsV2:log-groups" },
+                { "label": "CloudWatch 메트릭 필터(정확한 건수)", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#metricsV2" }
+              ],
+              "description": "EKS 감사 로그의 Secret 조회 감사 이벤트가 발생한 분의 수(건수 아님). 컨트롤러·워크로드의 정상 조회가 계속 있어 거의 모든 분에 발생하므로, 증가 여부는 이 값으로 판단할 수 없고 CloudWatch 건수를 봐야 한다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "conditional_formats": [
+                    { "comparator": "=", "palette": "white_on_green", "value": 0 },
+                    { "comparator": ">", "palette": "black_on_light_yellow", "value": 0 }
+                  ],
+                  "formulas": [{ "formula": "default_zero(a)" }],
+                  "queries": [
+                    { "aggregator": "sum", "data_source": "metrics", "name": "a", "query": "sum:emr.logs.eks_secret_get{aws_account:987622176301}.as_count()" }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "EKS Secret 조회 발생 분 수",
+              "type": "query_value"
+            },
+            "layout": { "height": 2, "width": 4, "x": 4, "y": 1 }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "custom_links": [
+                { "label": "EKS 감사 로그(CloudWatch Log groups)", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#logsV2:log-groups" },
+                { "label": "CloudWatch 메트릭 필터(정확한 건수)", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#metricsV2" }
+              ],
+              "description": "EKS 인증(authenticator) 실패가 발생한 분의 수(건수 아님). 만료된 자격증명이거나 등록되지 않은 주체의 접근이다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "conditional_formats": [
+                    { "comparator": "=", "palette": "white_on_green", "value": 0 },
+                    { "comparator": ">", "palette": "black_on_light_yellow", "value": 0 }
+                  ],
+                  "formulas": [{ "formula": "default_zero(a)" }],
+                  "queries": [
+                    { "aggregator": "sum", "data_source": "metrics", "name": "a", "query": "sum:emr.logs.eks_authenticator_failure{aws_account:987622176301}.as_count()" }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "EKS 인증 실패 발생 분 수",
+              "type": "query_value"
+            },
+            "layout": { "height": 2, "width": 4, "x": 8, "y": 1 }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                { "label": "EKS 감사 로그(CloudWatch Log groups)", "link": "https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#logsV2:log-groups" },
+                { "label": "APM 트레이스 (env:prod)", "link": "/apm/traces?query=env%3Aprod" }
+              ],
+              "description": "Forbidden · Secret 조회 · 인증 실패가 언제 발생했는지 본다. Secret 조회는 평상시에도 거의 매분 발생하므로 평평한 선이 정상이다. 값의 크기는 건수가 아니다. 증감은 CloudWatch 에서 확인한다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    { "alias": "Forbidden", "formula": "default_zero(a)" },
+                    { "alias": "Secret 조회", "formula": "default_zero(b)" },
+                    { "alias": "인증 실패", "formula": "default_zero(c)" }
+                  ],
+                  "queries": [
+                    { "data_source": "metrics", "name": "a", "query": "sum:emr.logs.eks_audit_forbidden{aws_account:987622176301}.as_count()" },
+                    { "data_source": "metrics", "name": "b", "query": "sum:emr.logs.eks_secret_get{aws_account:987622176301}.as_count()" },
+                    { "data_source": "metrics", "name": "c", "query": "sum:emr.logs.eks_authenticator_failure{aws_account:987622176301}.as_count()" }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "클러스터 감사 이벤트 발생 구간 (1분)",
+              "type": "timeseries"
+            },
+            "layout": { "height": 3, "width": 12, "x": 0, "y": 3 }
+          }
+        ]
+      },
+      "layout": { "x": 0, "y": 20, "width": 12, "height": 4 }
+    },
+    {
+      "definition": {
+        "background_color": "vivid_green",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "④ WAF — CloudFront WebACL 합계와 규칙별 분해",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "background_color": "green",
+              "content": "**이 묶음은 실제 요청 수다.** `aws.wafv2.*` 는 CloudWatch Metric Stream 으로 실제 값이 들어오므로 ①②③ 과 달리 숫자를 그대로 건수로 읽어도 된다. 다만 `rule` 태그의 `all` 은 WebACL 전체 합계라 개별 규칙과 중복 집계되므로, 합계 위젯은 `rule:all` 만, 규칙별 위젯은 `rule:*,!rule:all` 로 나눠 쓴다.",
+              "font_size": "13",
+              "has_padding": true,
+              "show_tick": false,
+              "text_align": "left",
+              "type": "note",
+              "vertical_align": "center"
+            },
+            "layout": { "height": 1, "width": 12, "x": 0, "y": 0 }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "custom_links": [
+                { "label": "AWS WAF 콘솔 (CloudFront · Global)", "link": "https://us-east-1.console.aws.amazon.com/wafv2/homev2/web-acls?region=global" },
+                { "label": "CloudFront 배포 콘솔", "link": "https://us-east-1.console.aws.amazon.com/cloudfront/v4/home#/distributions" }
+              ],
+              "description": "WebACL 이 통과시킨 요청 수(`rule:all`). 국가·디바이스 등 차원별로 쪼개진 중복 행은 제외했다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "formulas": [{ "formula": "default_zero(a)" }],
+                  "queries": [
+                    { "aggregator": "sum", "data_source": "metrics", "name": "a", "query": "sum:aws.wafv2.allowed_requests{aws_account:987622176301,webacl:emr-platform-prod-cloudfront,rule:all,!country:*,!device:*,!labelname:*,!managedrulegroup:*,!managedrulegrouprule:*}.as_count()" }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "허용 요청 (WebACL 합계)",
+              "type": "query_value"
+            },
+            "layout": { "height": 2, "width": 3, "x": 0, "y": 1 }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "custom_links": [
+                { "label": "AWS WAF 콘솔 (CloudFront · Global)", "link": "https://us-east-1.console.aws.amazon.com/wafv2/homev2/web-acls?region=global" }
+              ],
+              "description": "WebACL 이 BLOCK 으로 막은 요청 수(`rule:all`). 어떤 규칙이 막았는지는 아래 규칙별 위젯에서 본다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "conditional_formats": [
+                    { "comparator": "=", "palette": "white_on_green", "value": 0 },
+                    { "comparator": ">", "palette": "black_on_light_yellow", "value": 0 }
+                  ],
+                  "formulas": [{ "formula": "default_zero(a)" }],
+                  "queries": [
+                    { "aggregator": "sum", "data_source": "metrics", "name": "a", "query": "sum:aws.wafv2.blocked_requests{aws_account:987622176301,webacl:emr-platform-prod-cloudfront,rule:all,!country:*,!device:*,!labelname:*,!managedrulegroup:*,!managedrulegrouprule:*}.as_count()" }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "차단 요청 (WebACL 합계)",
+              "type": "query_value"
+            },
+            "layout": { "height": 2, "width": 3, "x": 3, "y": 1 }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "custom_links": [
+                { "label": "AWS WAF 콘솔 (CloudFront · Global)", "link": "https://us-east-1.console.aws.amazon.com/wafv2/homev2/web-acls?region=global" }
+              ],
+              "description": "COUNT 모드 규칙에 걸린 요청 수(`rule:all`). 막지 않고 세기만 한 것이라 차단과 더하면 안 된다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "formulas": [{ "formula": "default_zero(a)" }],
+                  "queries": [
+                    { "aggregator": "sum", "data_source": "metrics", "name": "a", "query": "sum:aws.wafv2.counted_requests{aws_account:987622176301,webacl:emr-platform-prod-cloudfront,rule:all,!country:*,!device:*,!labelname:*,!managedrulegroup:*,!managedrulegrouprule:*}.as_count()" }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "COUNT 매치 (WebACL 합계)",
+              "type": "query_value"
+            },
+            "layout": { "height": 2, "width": 3, "x": 6, "y": 1 }
+          },
+          {
+            "definition": {
+              "autoscale": true,
+              "custom_links": [
+                { "label": "AWS WAF 콘솔 (CloudFront · Global)", "link": "https://us-east-1.console.aws.amazon.com/wafv2/homev2/web-acls?region=global" }
+              ],
+              "description": "blocked / (allowed + blocked + counted) × 100. WebACL 합계(`rule:all`) 기준이다. COUNT 모드는 실제로 막지 않았지만 분모에 넣어, WebACL 이 평가한 전체 요청 대비 차단 비율로 본다.",
+              "precision": 3,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    { "comparator": "<", "palette": "white_on_green", "value": 1 },
+                    { "comparator": "<", "palette": "white_on_yellow", "value": 5 },
+                    { "comparator": ">=", "palette": "white_on_red", "value": 5 }
+                  ],
+                  "formulas": [{ "formula": "100 * default_zero(b) / (default_zero(a) + default_zero(b) + default_zero(c))" }],
+                  "queries": [
+                    { "aggregator": "sum", "data_source": "metrics", "name": "a", "query": "sum:aws.wafv2.allowed_requests{aws_account:987622176301,webacl:emr-platform-prod-cloudfront,rule:all,!country:*,!device:*,!labelname:*,!managedrulegroup:*,!managedrulegrouprule:*}.as_count()" },
+                    { "aggregator": "sum", "data_source": "metrics", "name": "b", "query": "sum:aws.wafv2.blocked_requests{aws_account:987622176301,webacl:emr-platform-prod-cloudfront,rule:all,!country:*,!device:*,!labelname:*,!managedrulegroup:*,!managedrulegrouprule:*}.as_count()" },
+                    { "aggregator": "sum", "data_source": "metrics", "name": "c", "query": "sum:aws.wafv2.counted_requests{aws_account:987622176301,webacl:emr-platform-prod-cloudfront,rule:all,!country:*,!device:*,!labelname:*,!managedrulegroup:*,!managedrulegrouprule:*}.as_count()" }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "차단율 (%)",
+              "type": "query_value"
+            },
+            "layout": { "height": 2, "width": 3, "x": 9, "y": 1 }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                { "label": "AWS WAF 콘솔 (CloudFront · Global)", "link": "https://us-east-1.console.aws.amazon.com/wafv2/homev2/web-acls?region=global" },
+                { "label": "CloudFront 배포 콘솔", "link": "https://us-east-1.console.aws.amazon.com/cloudfront/v4/home#/distributions" }
+              ],
+              "description": "허용 · 차단 · COUNT 를 한 축에서 본다. 허용이 압도적이라 차단·COUNT 의 변화는 아래 규칙별 위젯에서 같이 확인한다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    { "alias": "허용", "formula": "default_zero(a)" },
+                    { "alias": "차단", "formula": "default_zero(b)" },
+                    { "alias": "COUNT", "formula": "default_zero(c)" }
+                  ],
+                  "queries": [
+                    { "data_source": "metrics", "name": "a", "query": "sum:aws.wafv2.allowed_requests{aws_account:987622176301,webacl:emr-platform-prod-cloudfront,rule:all,!country:*,!device:*,!labelname:*,!managedrulegroup:*,!managedrulegrouprule:*}.as_count()" },
+                    { "data_source": "metrics", "name": "b", "query": "sum:aws.wafv2.blocked_requests{aws_account:987622176301,webacl:emr-platform-prod-cloudfront,rule:all,!country:*,!device:*,!labelname:*,!managedrulegroup:*,!managedrulegrouprule:*}.as_count()" },
+                    { "data_source": "metrics", "name": "c", "query": "sum:aws.wafv2.counted_requests{aws_account:987622176301,webacl:emr-platform-prod-cloudfront,rule:all,!country:*,!device:*,!labelname:*,!managedrulegroup:*,!managedrulegrouprule:*}.as_count()" }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "WAF 요청 처리 추이 (WebACL 합계, 2~3분)",
+              "type": "timeseries"
+            },
+            "layout": { "height": 3, "width": 12, "x": 0, "y": 3 }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                { "label": "AWS WAF 콘솔 (CloudFront · Global)", "link": "https://us-east-1.console.aws.amazon.com/wafv2/homev2/web-acls?region=global" }
+              ],
+              "description": "어떤 규칙이 실제로 막고 있는지 본다. `rule` 태그의 `all` 은 WebACL 전체 합계라 규칙별 값과 중복 집계된다. 이 위젯은 `rule:*,!rule:all` 로 `all` 을 빼고 규칙별로만 본다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [{ "alias": "차단", "formula": "default_zero(a)" }],
+                  "queries": [
+                    { "data_source": "metrics", "name": "a", "query": "sum:aws.wafv2.blocked_requests{aws_account:987622176301,webacl:emr-platform-prod-cloudfront,rule:*,!rule:all,!country:*,!device:*,!labelname:*,!managedrulegroup:*,!managedrulegrouprule:*} by {rule}.as_count()" }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "규칙별 차단 (all 제외, 2~3분)",
+              "type": "timeseries"
+            },
+            "layout": { "height": 3, "width": 6, "x": 0, "y": 6 }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                { "label": "AWS WAF 콘솔 (CloudFront · Global)", "link": "https://us-east-1.console.aws.amazon.com/wafv2/homev2/web-acls?region=global" }
+              ],
+              "description": "COUNT 모드 규칙이 무엇을 세고 있는지 본다. 그 규칙을 BLOCK 으로 바꿨을 때의 영향 범위를 가늠하는 데 쓴다. `rule` 태그의 `all` 은 WebACL 전체 합계라 규칙별 값과 중복 집계되므로 `rule:*,!rule:all` 로 뺐다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [{ "alias": "COUNT 매치", "formula": "default_zero(a)" }],
+                  "queries": [
+                    { "data_source": "metrics", "name": "a", "query": "sum:aws.wafv2.counted_requests{aws_account:987622176301,webacl:emr-platform-prod-cloudfront,rule:*,!rule:all,!country:*,!device:*,!labelname:*,!managedrulegroup:*,!managedrulegrouprule:*} by {rule}.as_count()" }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "규칙별 COUNT 매치 (all 제외, 2~3분)",
+              "type": "timeseries"
+            },
+            "layout": { "height": 3, "width": 6, "x": 6, "y": 6 }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                { "label": "AWS WAF 콘솔 (CloudFront · Global)", "link": "https://us-east-1.console.aws.amazon.com/wafv2/homev2/web-acls?region=global" },
+                { "label": "CloudFront 배포 콘솔", "link": "https://us-east-1.console.aws.amazon.com/cloudfront/v4/home#/distributions" }
+              ],
+              "description": "어떤 규칙이 무엇을 막고 무엇을 세고 있는지 본다. `rule` 태그의 `all` 은 WebACL 전체 합계라 규칙별 값과 중복 집계되므로 `rule:*,!rule:all` 로 뺐다. 허용(allowed)은 규칙별로 쪼개지지 않아(WebACL 기본 허용이 한 행으로만 들어온다) 이 표에 넣지 않았다.",
+              "has_search_bar": "auto",
+              "requests": [
+                {
+                  "formulas": [
+                    { "alias": "차단", "cell_display_mode": "bar", "formula": "default_zero(b)", "limit": { "count": 20, "order": "desc" } },
+                    { "alias": "COUNT 매치", "formula": "default_zero(c)" }
+                  ],
+                  "queries": [
+                    { "aggregator": "sum", "data_source": "metrics", "name": "b", "query": "sum:aws.wafv2.blocked_requests{aws_account:987622176301,webacl:emr-platform-prod-cloudfront,rule:*,!rule:all,!country:*,!device:*,!labelname:*,!managedrulegroup:*,!managedrulegrouprule:*} by {rule}.as_count()" },
+                    { "aggregator": "sum", "data_source": "metrics", "name": "c", "query": "sum:aws.wafv2.counted_requests{aws_account:987622176301,webacl:emr-platform-prod-cloudfront,rule:*,!rule:all,!country:*,!device:*,!labelname:*,!managedrulegroup:*,!managedrulegrouprule:*} by {rule}.as_count()" }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "규칙별 차단 · COUNT 매치 (all 제외)",
+              "type": "query_table"
+            },
+            "layout": { "height": 3, "width": 12, "x": 0, "y": 9 }
+          }
+        ]
+      },
+      "layout": { "x": 0, "y": 24, "width": 12, "height": 4 }
+    }
+  ]
+}
