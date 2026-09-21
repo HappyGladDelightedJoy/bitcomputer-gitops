@@ -1184,6 +1184,249 @@
           },
           {
             "definition": {
+              "description": "보관된 MySQL Span을 1초 단위로 집계하며 최근 5분을 고정 표시합니다. 선 오른쪽 꼬리표는 해당 1초 구간의 INSERT·UPDATE·DELETE 발생 건수입니다.",
+              "legend_columns": [
+                "value",
+                "sum",
+                "max"
+              ],
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "INSERT",
+                      "formula": "insert_count"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "compute": {
+                        "aggregation": "count",
+                        "interval": 1000,
+                        "metric": "count"
+                      },
+                      "data_source": "spans",
+                      "indexes": [
+                        "*"
+                      ],
+                      "name": "insert_count",
+                      "search": {
+                        "query": "env:prod service:spring-boot operation_name:mysql.query @db.operation:INSERT"
+                      }
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "has_value_labels": true,
+                    "line_type": "solid",
+                    "line_width": "normal",
+                    "palette": "dog_classic"
+                  }
+                },
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "UPDATE",
+                      "formula": "update_count"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "compute": {
+                        "aggregation": "count",
+                        "interval": 1000,
+                        "metric": "count"
+                      },
+                      "data_source": "spans",
+                      "indexes": [
+                        "*"
+                      ],
+                      "name": "update_count",
+                      "search": {
+                        "query": "env:prod service:spring-boot operation_name:mysql.query @db.operation:UPDATE"
+                      }
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "has_value_labels": true,
+                    "line_type": "solid",
+                    "line_width": "normal",
+                    "palette": "dog_classic"
+                  }
+                },
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "DELETE",
+                      "formula": "delete_count"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "compute": {
+                        "aggregation": "count",
+                        "interval": 1000,
+                        "metric": "count"
+                      },
+                      "data_source": "spans",
+                      "indexes": [
+                        "*"
+                      ],
+                      "name": "delete_count",
+                      "search": {
+                        "query": "env:prod service:spring-boot operation_name:mysql.query @db.operation:DELETE"
+                      }
+                    }
+                  ],
+                  "response_format": "timeseries",
+                  "style": {
+                    "has_value_labels": true,
+                    "line_type": "solid",
+                    "line_width": "normal",
+                    "palette": "dog_classic"
+                  }
+                }
+              ],
+              "show_legend": true,
+              "time": {
+                "type": "live",
+                "unit": "minute",
+                "value": 5
+              },
+              "title": "쓰기 SQL 요청 수 · INSERT / UPDATE / DELETE (1초)",
+              "type": "timeseries",
+              "yaxis": {
+                "include_zero": true,
+                "label": "쿼리 수/초",
+                "max": "auto",
+                "min": "0",
+                "scale": "linear"
+              }
+            },
+            "layout": {
+              "height": 5,
+              "width": 12,
+              "x": 0,
+              "y": 6
+            }
+          },
+          {
+            "definition": {
+              "description": "보관된 쓰기 Span을 테이블별로 집계합니다. p95는 SQL Span 실행 시간입니다.",
+              "has_search_bar": "auto",
+              "requests": [
+                {
+                  "formulas": [
+                    {
+                      "alias": "요청 수",
+                      "formula": "write_count"
+                    },
+                    {
+                      "alias": "p95",
+                      "formula": "write_p95"
+                    },
+                    {
+                      "alias": "오류 수",
+                      "formula": "write_errors"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "compute": {
+                        "aggregation": "count",
+                        "metric": "count"
+                      },
+                      "data_source": "spans",
+                      "group_by": [
+                        {
+                          "facet": "@db.sql.table",
+                          "limit": 20,
+                          "sort": {
+                            "aggregation": "count",
+                            "metric": "count",
+                            "order": "desc"
+                          }
+                        }
+                      ],
+                      "indexes": [
+                        "*"
+                      ],
+                      "name": "write_count",
+                      "search": {
+                        "query": "env:prod service:spring-boot operation_name:mysql.query @db.operation:(INSERT OR UPDATE OR DELETE)"
+                      }
+                    },
+                    {
+                      "compute": {
+                        "aggregation": "pc95",
+                        "metric": "@duration"
+                      },
+                      "data_source": "spans",
+                      "group_by": [
+                        {
+                          "facet": "@db.sql.table",
+                          "limit": 20,
+                          "sort": {
+                            "aggregation": "pc95",
+                            "metric": "@duration",
+                            "order": "desc"
+                          }
+                        }
+                      ],
+                      "indexes": [
+                        "*"
+                      ],
+                      "name": "write_p95",
+                      "search": {
+                        "query": "env:prod service:spring-boot operation_name:mysql.query @db.operation:(INSERT OR UPDATE OR DELETE)"
+                      }
+                    },
+                    {
+                      "compute": {
+                        "aggregation": "count",
+                        "metric": "count"
+                      },
+                      "data_source": "spans",
+                      "group_by": [
+                        {
+                          "facet": "@db.sql.table",
+                          "limit": 20,
+                          "sort": {
+                            "aggregation": "count",
+                            "metric": "count",
+                            "order": "desc"
+                          }
+                        }
+                      ],
+                      "indexes": [
+                        "*"
+                      ],
+                      "name": "write_errors",
+                      "search": {
+                        "query": "env:prod service:spring-boot operation_name:mysql.query @db.operation:(INSERT OR UPDATE OR DELETE) status:error"
+                      }
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "테이블별 쓰기 현황 · 요청 수 / p95 / 오류",
+              "type": "query_table"
+            },
+            "layout": {
+              "height": 4,
+              "width": 12,
+              "x": 0,
+              "y": 11
+            }
+          },
+          {
+            "definition": {
               "custom_links": [
                 {
                   "label": "MySQL 트레이스 보기",
@@ -1219,7 +1462,7 @@
               "height": 5,
               "width": 6,
               "x": 0,
-              "y": 6
+              "y": 15
             }
           },
           {
@@ -1270,7 +1513,147 @@
               "height": 5,
               "width": 6,
               "x": 6,
-              "y": 6
+              "y": 15
+            }
+          },
+          {
+            "definition": {
+              "description": "실제 바인딩 값은 수집하지 않고 ?로 치환된 SQL만 표시합니다. 행을 열면 해당 Span과 전체 요청 Trace를 조사할 수 있습니다.",
+              "requests": [
+                {
+                  "columns": [
+                    {
+                      "field": "timestamp",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "@db.operation",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "@db.sql.table",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "resource_name",
+                      "width": "full"
+                    },
+                    {
+                      "field": "@duration",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "status",
+                      "width": "compact"
+                    },
+                    {
+                      "field": "trace_id",
+                      "width": "full"
+                    }
+                  ],
+                  "query": {
+                    "data_source": "trace_stream",
+                    "indexes": [
+                      "*"
+                    ],
+                    "query_string": "env:prod service:spring-boot operation_name:mysql.query @db.operation:(INSERT OR UPDATE OR DELETE)",
+                    "sort": {
+                      "column": "timestamp",
+                      "order": "desc"
+                    }
+                  },
+                  "response_format": "event_list"
+                }
+              ],
+              "title": "최근 쓰기 SQL Span · 행을 눌러 Trace 조사",
+              "type": "list_stream"
+            },
+            "layout": {
+              "height": 6,
+              "width": 12,
+              "x": 0,
+              "y": 20
+            }
+          },
+          {
+            "definition": {
+              "description": "바인딩 값이 ?로 치환된 정규화 SQL입니다. 행의 SQL을 기준으로 반복 호출과 지연을 확인합니다.",
+              "has_search_bar": "auto",
+              "requests": [
+                {
+                  "formulas": [
+                    {
+                      "alias": "호출 수",
+                      "formula": "sql_count"
+                    },
+                    {
+                      "alias": "p95",
+                      "formula": "sql_p95"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "compute": {
+                        "aggregation": "count",
+                        "metric": "count"
+                      },
+                      "data_source": "spans",
+                      "group_by": [
+                        {
+                          "facet": "resource_name",
+                          "limit": 20,
+                          "sort": {
+                            "aggregation": "count",
+                            "metric": "count",
+                            "order": "desc"
+                          }
+                        }
+                      ],
+                      "indexes": [
+                        "*"
+                      ],
+                      "name": "sql_count",
+                      "search": {
+                        "query": "env:prod service:spring-boot operation_name:mysql.query @db.operation:(INSERT OR UPDATE OR DELETE)"
+                      }
+                    },
+                    {
+                      "compute": {
+                        "aggregation": "pc95",
+                        "metric": "@duration"
+                      },
+                      "data_source": "spans",
+                      "group_by": [
+                        {
+                          "facet": "resource_name",
+                          "limit": 20,
+                          "sort": {
+                            "aggregation": "pc95",
+                            "metric": "@duration",
+                            "order": "desc"
+                          }
+                        }
+                      ],
+                      "indexes": [
+                        "*"
+                      ],
+                      "name": "sql_p95",
+                      "search": {
+                        "query": "env:prod service:spring-boot operation_name:mysql.query @db.operation:(INSERT OR UPDATE OR DELETE)"
+                      }
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "쓰기 SQL Top · 호출 수 / p95",
+              "type": "query_table"
+            },
+            "layout": {
+              "height": 5,
+              "width": 12,
+              "x": 0,
+              "y": 26
             }
           },
           {
@@ -1301,7 +1684,7 @@
               "height": 4,
               "width": 12,
               "x": 0,
-              "y": 11
+              "y": 31
             }
           },
           {
@@ -1352,7 +1735,7 @@
               "height": 5,
               "width": 12,
               "x": 0,
-              "y": 15
+              "y": 35
             }
           }
         ]
