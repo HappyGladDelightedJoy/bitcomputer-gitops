@@ -1,60 +1,39 @@
-{
-  "apiVersion": "argoproj.io/v1alpha1",
-  "kind": "Application",
-  "metadata": {
-    "name": "gcp-dr-bitcomputer",
-    "namespace": "argocd"
-  },
-  "spec": {
-    "project": "gcp-app",
-    "sources": [
-      {
-        "repoURL": "asia-northeast3-docker.pkg.dev/emr-dr-example/emr-charts",
-        "chart": "emr-gcp-dr",
-        "targetRevision": "0.3.0",
-        "helm": {
-          "releaseName": "emr-dr",
-          "valueFiles": [
-            "$values/envs/gcp-dr/values.yaml"
-          ]
-        }
-      },
-      {
-        "repoURL": "https://asia-northeast3-git.developerconnect.dev/emr-dr-example/emr-platform-dr-github/bitcomputer-gitops",
-        "targetRevision": "main",
-        "ref": "values"
-      }
-    ],
-    "destination": {
-      "server": "https://kubernetes.default.svc",
-      "namespace": "bitcomputer"
-    },
-    "syncPolicy": {
-      "automated": {
-        "prune": true,
-        "selfHeal": true
-      },
-      "syncOptions": [
-        "CreateNamespace=true",
-        "RespectIgnoreDifferences=true"
-      ],
-      "retry": {
-        "limit": 10,
-        "backoff": {
-          "duration": "30s",
-          "factor": 2,
-          "maxDuration": "5m"
-        }
-      }
-    },
-    "ignoreDifferences": [
-      {
-        "group": "apps",
-        "kind": "Deployment",
-        "jsonPointers": [
-          "/spec/replicas"
-        ]
-      }
-    ]
-  }
-}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gcp-dr-bitcomputer
+  namespace: argocd
+spec:
+  project: gcp-app
+  sources:
+  - repoURL: asia-northeast3-docker.pkg.dev/emr-dr-example/emr-charts
+    chart: emr-gcp-dr
+    targetRevision: 0.3.0
+    helm:
+      releaseName: emr-dr
+      valueFiles:
+      - $values/envs/gcp-dr/values.yaml
+  - repoURL: https://asia-northeast3-git.developerconnect.dev/emr-dr-example/emr-platform-dr-github/bitcomputer-gitops
+    targetRevision: main
+    ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: bitcomputer
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+    - CreateNamespace=true
+    - RespectIgnoreDifferences=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m
+  ignoreDifferences:
+  - group: apps
+    kind: Deployment
+    jsonPointers:
+    - /spec/replicas
