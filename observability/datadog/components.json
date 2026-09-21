@@ -112,6 +112,7 @@
       "id": "de316dec-1d5f-43ca-a143-1df4692c6ca6",
       "name": "Redis",
       "widget_ids": [
+        3359121595792494,
         6325017025806480
       ]
     },
@@ -1356,6 +1357,412 @@
       }
     },
     {
+      "id": 3359121595792494,
+      "definition": {
+        "background_color": "vivid_blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "캐시 적중률",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "Redis 호출 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20service%3Aspring-boot%20operation_name%3Aredis.query"
+                }
+              ],
+              "description": "기본 노드 emr-platform-prod-redis-001 기준. 50% 미만 빨강, 80% 미만 노랑입니다. No Data 는 0% 가 아니라 미수신입니다.",
+              "precision": 1,
+              "requests": [
+                {
+                  "aggregator": "avg",
+                  "conditional_formats": [
+                    {
+                      "comparator": "<",
+                      "palette": "white_on_red",
+                      "value": 50
+                    },
+                    {
+                      "comparator": "<",
+                      "palette": "white_on_yellow",
+                      "value": 80
+                    },
+                    {
+                      "comparator": ">=",
+                      "palette": "white_on_green",
+                      "value": 80
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "rate",
+                      "number_format": {
+                        "unit": {
+                          "label": "%",
+                          "type": "custom_unit_label"
+                        }
+                      }
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "avg",
+                      "data_source": "metrics",
+                      "name": "rate",
+                      "query": "avg:aws.elasticache.cache_hit_rate{aws_account:987622176301,cacheclusterid:emr-platform-prod-redis-001}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "time": {
+                "type": "live",
+                "unit": "hour",
+                "value": 1
+              },
+              "title": "캐시 적중률 · ElastiCache 지표",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 4,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "Redis 호출 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20service%3Aspring-boot%20operation_name%3Aredis.query"
+                }
+              ],
+              "description": "왼쪽 카드와 검산용입니다. 두 값이 어긋나면 지표 수집 쪽을 의심합니다. 적중과 미스가 모두 0 이면 값이 나오지 않습니다.",
+              "precision": 1,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "conditional_formats": [
+                    {
+                      "comparator": "<",
+                      "palette": "white_on_red",
+                      "value": 50
+                    },
+                    {
+                      "comparator": "<",
+                      "palette": "white_on_yellow",
+                      "value": 80
+                    },
+                    {
+                      "comparator": ">=",
+                      "palette": "white_on_green",
+                      "value": 80
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "100 * hits / (hits + misses)",
+                      "number_format": {
+                        "unit": {
+                          "label": "%",
+                          "type": "custom_unit_label"
+                        }
+                      }
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "hits",
+                      "query": "sum:aws.elasticache.cache_hits{aws_account:987622176301,cacheclusterid:emr-platform-prod-redis-001}.as_count()"
+                    },
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "misses",
+                      "query": "sum:aws.elasticache.cache_misses{aws_account:987622176301,cacheclusterid:emr-platform-prod-redis-001}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "time": {
+                "type": "live",
+                "unit": "hour",
+                "value": 1
+              },
+              "title": "캐시 적중률 · 적중/(적중+미스)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 4,
+              "x": 4,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "description": "같은 1시간 동안 캐시에 값을 넣은 횟수입니다. 조회량에 비해 이 값이 거의 0 이면 캐시가 채워지지 않는다는 신호입니다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "formulas": [
+                    {
+                      "formula": "sets",
+                      "number_format": {
+                        "unit": {
+                          "label": "건",
+                          "type": "custom_unit_label"
+                        }
+                      }
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "sets",
+                      "query": "sum:aws.elasticache.set_type_cmds{aws_account:987622176301,cacheclusterid:emr-platform-prod-redis-001}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "time": {
+                "type": "live",
+                "unit": "hour",
+                "value": 1
+              },
+              "title": "저장 명령 수",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 4,
+              "x": 8,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "Redis 호출 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20service%3Aspring-boot%20operation_name%3Aredis.query"
+                }
+              ],
+              "description": "노드별로 적중과 미스를 쌓아 보여줍니다. 전체 막대 높이가 조회량, 그 중 적중 몫이 캐시가 흡수한 양입니다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "적중",
+                      "formula": "hits",
+                      "style": {
+                        "palette": "green",
+                        "palette_index": 2
+                      }
+                    },
+                    {
+                      "alias": "미스",
+                      "formula": "misses",
+                      "style": {
+                        "palette": "warm",
+                        "palette_index": 4
+                      }
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "hits",
+                      "query": "sum:aws.elasticache.cache_hits{aws_account:987622176301} by {cacheclusterid}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "misses",
+                      "query": "sum:aws.elasticache.cache_misses{aws_account:987622176301} by {cacheclusterid}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "적중 vs 미스 · 노드별 누적",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "description": "기본 노드 기준. 두 선이 겹쳐야 정상이며, 벌어지면 지표 수집을 의심합니다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "직접 계산 (%)",
+                      "formula": "100 * hits / (hits + misses)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "hits",
+                      "query": "sum:aws.elasticache.cache_hits{aws_account:987622176301,cacheclusterid:emr-platform-prod-redis-001}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "misses",
+                      "query": "sum:aws.elasticache.cache_misses{aws_account:987622176301,cacheclusterid:emr-platform-prod-redis-001}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                },
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "ElastiCache 지표 (%)",
+                      "formula": "rate"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "rate",
+                      "query": "avg:aws.elasticache.cache_hit_rate{aws_account:987622176301,cacheclusterid:emr-platform-prod-redis-001}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "적중률 추이 · 계산값과 지표 대조 (%)",
+              "type": "timeseries",
+              "yaxis": {
+                "include_zero": true,
+                "max": "100",
+                "min": "0"
+              }
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "RDS 호출 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20service%3Aspring-boot%20%40db.system%3Amysql"
+                }
+              ],
+              "description": "왼쪽 축은 Redis(emr-platform-prod-redis-001) 메모리 사용률, 오른쪽 축은 RDS(emr-platform-prod-rds) CPU 사용률과 메모리 사용률입니다. 셋 다 %이지만 Redis 쪽이 DB 보다 두 자릿수 작아 축을 나눴습니다. DB 메모리 사용률은 AWS 가 주는 지표가 아니라 100 * (1 - FreeableMemory / 4 GiB) 로 계산한 값이고, 4 GiB 는 현재 인스턴스 등급 db.t3.medium 의 메모리입니다. 등급을 바꾸면 이 식도 함께 고쳐야 합니다.",
+              "legend_columns": [
+                "avg",
+                "min",
+                "max",
+                "value"
+              ],
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "Redis 메모리 사용률 % (왼쪽)",
+                      "formula": "redis_mem"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "redis_mem",
+                      "query": "avg:aws.elasticache.database_memory_usage_percentage{aws_account:987622176301,cacheclusterid:emr-platform-prod-redis-001}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                },
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "DB CPU 사용률 % (오른쪽)",
+                      "formula": "db_cpu"
+                    },
+                    {
+                      "alias": "DB 메모리 사용률 % (오른쪽)",
+                      "formula": "100 * (1 - db_free_mem / 4294967296)"
+                    }
+                  ],
+                  "on_right_yaxis": true,
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "db_cpu",
+                      "query": "avg:aws.rds.cpuutilization{aws_account:987622176301,dbinstanceidentifier:emr-platform-prod-rds}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "db_free_mem",
+                      "query": "avg:aws.rds.freeable_memory{aws_account:987622176301,dbinstanceidentifier:emr-platform-prod-rds}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "right_yaxis": {
+                "include_zero": true,
+                "max": "100",
+                "min": "0"
+              },
+              "show_legend": true,
+              "time": {},
+              "title": "자원 여유 · Redis 메모리 사용률 · DB CPU · DB 메모리",
+              "type": "timeseries",
+              "yaxis": {
+                "include_zero": true,
+                "min": "0"
+              }
+            },
+            "layout": {
+              "height": 4,
+              "width": 12,
+              "x": 0,
+              "y": 6
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 11
+      }
+    },
+    {
       "id": 6325017025806480,
       "definition": {
         "background_color": "blue",
@@ -1364,6 +1771,94 @@
         "title": "Redis",
         "type": "group",
         "widgets": [
+          {
+            "definition": {
+              "description": "30초 검사 · 빈 구간은 미수신이며 0으로 채우지 않습니다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "check"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "check",
+                      "query": "min:emr.availability.dependency.success{env:prod,kube_cluster_name:emr-platform-prod,component:redis} by {check_id}.fill(null).rollup(min, 30)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Redis PING · 1 성공 / 0 실패",
+              "type": "timeseries",
+              "yaxis": {
+                "max": "1",
+                "min": "0"
+              }
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "30초 검사 · 빈 구간은 미수신이며 0으로 채우지 않습니다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "check"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "check",
+                      "query": "min:emr.availability.dependency.duration{env:prod,kube_cluster_name:emr-platform-prod,component:redis} by {check_id}.fill(null).rollup(min, 30)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "검사 프로세스 전체 소요 시간 (ms) · 앱 응답 시간과 별도",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "background_color": "white",
+              "content": "Redis 명령 응답 검사입니다. 업무 키나 캐시 정합성은 읽지 않습니다.  **30초마다 검사 · 흐름도는 15초 조회 · 150초 이상 오래된 성공값은 정상으로 유지하지 않습니다.** 검사 초기(22:33–22:38 KST)의 일부 실패는 검사 Pod CPU 제한 조정 전 결과입니다.",
+              "font_size": "12",
+              "has_padding": true,
+              "show_tick": false,
+              "text_align": "left",
+              "type": "note",
+              "vertical_align": "top"
+            },
+            "layout": {
+              "height": 2,
+              "width": 12,
+              "x": 0,
+              "y": 4
+            }
+          },
           {
             "definition": {
               "autoscale": false,
@@ -1401,7 +1896,7 @@
               "height": 2,
               "width": 6,
               "x": 0,
-              "y": 0
+              "y": 6
             }
           },
           {
@@ -1441,7 +1936,7 @@
               "height": 2,
               "width": 6,
               "x": 6,
-              "y": 0
+              "y": 6
             }
           },
           {
@@ -1480,7 +1975,7 @@
               "height": 4,
               "width": 6,
               "x": 0,
-              "y": 2
+              "y": 8
             }
           },
           {
@@ -1519,7 +2014,7 @@
               "height": 4,
               "width": 6,
               "x": 6,
-              "y": 2
+              "y": 8
             }
           },
           {
@@ -1570,7 +2065,7 @@
               "height": 5,
               "width": 12,
               "x": 0,
-              "y": 6
+              "y": 12
             }
           },
           {
@@ -1621,16 +2116,16 @@
               "height": 5,
               "width": 12,
               "x": 0,
-              "y": 11
+              "y": 17
             }
           }
         ]
       },
       "layout": {
         "x": 0,
-        "y": 0,
+        "y": 11,
         "width": 12,
-        "height": 17
+        "height": 23
       }
     },
     {
