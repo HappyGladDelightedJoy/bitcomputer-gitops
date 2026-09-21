@@ -39,26 +39,6 @@ ai:
   # frontend 만 남는다 - GCP DR 형상(values-gcp-dr.yaml)이 이 스위치 하나다.
   enabled: true
 
-# ElastiCache 전송 암호화(TLS)·AUTH 토큰 배선. **둘 다 기본 false - 배선만이고
-# 아직 아무 동작도 바꾸지 않는다.** prod ElastiCache 는 지금 transit_encryption
-# 이 꺼져 있고 AUTH 토큰도 없다(평문 6379). AWS 가 이 설정을 preferred -> required
-# 2단계로 강제할 예정이라, TLS 전용 엔드포인트가 생긴 뒤 REDIS_HOST 를 그 주소로
-# 바꾸는 PR 에서 아래 스위치를 켠다(config.REDIS_HOST 는 이번 PR 에서 그대로 둔다).
-redis:
-  tls:
-    # true 면 bitcomputer-config ConfigMap 에 REDIS_TLS="true" 가 추가되고,
-    # envFrom 으로 모든 앱 컨테이너에 들어간다. scripts/dependency_probe.py 의
-    # REDIS_TLS 와 이름을 맞췄다(그쪽 Deployment 는 아직 이 키를 읽지 않는다 -
-    # 필요해지면 platform/observability/dependency-probe.yaml 을 별도로 고친다).
-    enabled: false
-  auth:
-    # true 면 externalSecrets.redis.secretName 의 Secrets Manager 시크릿(형식
-    # {"auth_token": "..."})에서 값을 읽어 bitcomputer-secrets Secret 에
-    # REDIS_PASSWORD 로 넣는다(envFrom 으로 모든 앱 컨테이너에 들어간다). 값
-    # 자체는 여기 넣지 않는다. 꺼져 있으면 ExternalSecret 의 이 항목도,
-    # REDIS_PASSWORD 도 렌더되지 않는다.
-    enabled: false
-
 # ConfigMap 전체 키. 값은 PoC(2026-09-03) ConfigMap 실측값 그대로다. 호스트류
 # (MYSQL_HOST · REDIS_HOST · RABBITMQ_HOST · SPRING_RABBITMQ_HOST)만 비워 두고
 # envs/prod/values.yaml 이 테라폼 output 으로 채운다 - 그 값은 환경마다 다르고
@@ -217,10 +197,6 @@ externalSecrets:
   # 테라폼 output mq_secret_arn. envs/prod/values.yaml 이 채운다.
   mq:
     secretArn: ""
-  # ElastiCache AUTH 토큰 시크릿 이름(예: emr-platform-prod/redis). redis.auth.enabled
-  # 가 true 일 때만 읽는다 - 그 전까지는 시크릿이 없어도 무해하다.
-  redis:
-    secretName: ""
   # JWT_SECRET · ARANGO_PASSWORD · ARANGO_ROOT_PASSWORD ·
   # BOOTSTRAP_SUPERUSER_PASSWORD · LLM_API_KEY 를 담은 시크릿 하나. 손으로
   # Secrets Manager 에 만든다(설계 문서 3절 6번).
