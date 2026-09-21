@@ -70,6 +70,14 @@
       "defaults": [
         "spring-boot"
       ]
+    },
+    {
+      "name": "validation_job",
+      "type": "filter",
+      "prefix": "@diagnostic.job_id",
+      "defaults": [
+        "*"
+      ]
     }
   ],
   "tabs": [
@@ -112,6 +120,7 @@
       "id": "de316dec-1d5f-43ca-a143-1df4692c6ca6",
       "name": "Redis",
       "widget_ids": [
+        3359121595792494,
         6325017025806480
       ]
     },
@@ -251,7 +260,7 @@
                       "aggregator": "sum",
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:aws.cloudfront.requests{aws_account:987622176301,distributionid:e1ojle1utb8tn0}.as_count()"
+                      "query": "sum:aws.cloudfront.requests{aws_account:987622176301,distributionid:e1l7ih2briivad}.as_count()"
                     }
                   ],
                   "response_format": "scalar"
@@ -285,7 +294,7 @@
                       "aggregator": "last",
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:aws.cloudfront.5xx_error_rate{aws_account:987622176301,distributionid:e1ojle1utb8tn0}"
+                      "query": "avg:aws.cloudfront.5xx_error_rate{aws_account:987622176301,distributionid:e1l7ih2briivad}"
                     }
                   ],
                   "response_format": "scalar"
@@ -318,7 +327,7 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:aws.cloudfront.requests{aws_account:987622176301,distributionid:e1ojle1utb8tn0}.as_count()"
+                      "query": "sum:aws.cloudfront.requests{aws_account:987622176301,distributionid:e1l7ih2briivad}.as_count()"
                     }
                   ],
                   "response_format": "timeseries"
@@ -355,12 +364,12 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:aws.cloudfront.4xx_error_rate{aws_account:987622176301,distributionid:e1ojle1utb8tn0} by {distributionid}"
+                      "query": "avg:aws.cloudfront.4xx_error_rate{aws_account:987622176301,distributionid:e1l7ih2briivad} by {distributionid}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "avg:aws.cloudfront.5xx_error_rate{aws_account:987622176301,distributionid:e1ojle1utb8tn0} by {distributionid}"
+                      "query": "avg:aws.cloudfront.5xx_error_rate{aws_account:987622176301,distributionid:e1l7ih2briivad} by {distributionid}"
                     }
                   ],
                   "response_format": "timeseries"
@@ -653,12 +662,12 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:aws.applicationelb.healthy_host_count{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-c559b1b729/4451753f9c75d2da,availabilityzone:*,targetgroup:*} by {targetgroup,availabilityzone}"
+                      "query": "sum:aws.applicationelb.healthy_host_count{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-f86704e098/61b40be16edbd551,availabilityzone:*,targetgroup:*} by {targetgroup,availabilityzone}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "sum:aws.applicationelb.un_healthy_host_count{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-c559b1b729/4451753f9c75d2da,availabilityzone:*,targetgroup:*} by {targetgroup,availabilityzone}"
+                      "query": "sum:aws.applicationelb.un_healthy_host_count{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-f86704e098/61b40be16edbd551,availabilityzone:*,targetgroup:*} by {targetgroup,availabilityzone}"
                     }
                   ],
                   "response_format": "timeseries"
@@ -677,7 +686,7 @@
           },
           {
             "definition": {
-              "description": "로드밸런서 차원",
+              "description": "ALB 생성 오류는 로드밸런서 차원, Target 오류는 TargetGroup·AZ 차원을 사용합니다. 오류가 발생하지 않으면 AWS 시계열이 없을 수 있습니다.",
               "legend_layout": "horizontal",
               "requests": [
                 {
@@ -696,12 +705,12 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:aws.applicationelb.httpcode_elb_5xx{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-c559b1b729/4451753f9c75d2da,!availabilityzone:*,!targetgroup:*} by {loadbalancer}.as_count()"
+                      "query": "sum:aws.applicationelb.httpcode_elb_5xx{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-f86704e098/61b40be16edbd551,!availabilityzone:*,!targetgroup:*} by {loadbalancer}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "sum:aws.applicationelb.httpcode_target_5xx{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-c559b1b729/4451753f9c75d2da,!availabilityzone:*,!targetgroup:*} by {loadbalancer}.as_count()"
+                      "query": "sum:aws.applicationelb.httpcode_target_5xx{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-f86704e098/61b40be16edbd551,availabilityzone:*,targetgroup:*} by {loadbalancer}.as_count()"
                     }
                   ],
                   "response_format": "timeseries"
@@ -720,7 +729,7 @@
           },
           {
             "definition": {
-              "description": "CloudWatch가 제공한 시점 p95",
+              "description": "CloudWatch 시점별 p95. 대상 그룹·AZ별로 분리하며 여러 p95를 평균내지 않습니다.",
               "legend_layout": "horizontal",
               "requests": [
                 {
@@ -735,14 +744,14 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:aws.applicationelb.target_response_time.p95{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-c559b1b729/4451753f9c75d2da,!availabilityzone:*,!targetgroup:*}"
+                      "query": "max:aws.applicationelb.target_response_time.p95{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-f86704e098/61b40be16edbd551,availabilityzone:*,targetgroup:*} by {targetgroup,availabilityzone}"
                     }
                   ],
                   "response_format": "timeseries"
                 }
               ],
               "show_legend": true,
-              "title": "Target 응답 p95",
+              "title": "TargetGroup·AZ별 응답 p95",
               "type": "timeseries"
             },
             "layout": {
@@ -772,13 +781,13 @@
                       "aggregator": "last",
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:aws.applicationelb.healthy_host_count{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-c559b1b729/4451753f9c75d2da,availabilityzone:*,targetgroup:*} by {targetgroup,availabilityzone}"
+                      "query": "sum:aws.applicationelb.healthy_host_count{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-f86704e098/61b40be16edbd551,availabilityzone:*,targetgroup:*} by {targetgroup,availabilityzone}"
                     },
                     {
                       "aggregator": "last",
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "sum:aws.applicationelb.un_healthy_host_count{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-c559b1b729/4451753f9c75d2da,availabilityzone:*,targetgroup:*} by {targetgroup,availabilityzone}"
+                      "query": "sum:aws.applicationelb.un_healthy_host_count{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-f86704e098/61b40be16edbd551,availabilityzone:*,targetgroup:*} by {targetgroup,availabilityzone}"
                     }
                   ],
                   "response_format": "scalar",
@@ -878,7 +887,7 @@
                       "aggregator": "last",
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "max:aws.applicationelb.healthy_host_count{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-c559b1b729/4451753f9c75d2da,targetgroup:targetgroup/k8s-bitcompu-bitcompu-e6b410483a/b3ef94cc9b663c2c} by {targetgroup}.fill(null)"
+                      "query": "max:aws.applicationelb.healthy_host_count{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-445c5e7da1/5dc0fd64a29d3406,targetgroup:targetgroup/k8s-bitcompu-bitcompu-e6b410483a/cddb90f96d2e24e0} by {targetgroup}.fill(null)"
                     }
                   ],
                   "response_format": "scalar"
@@ -949,7 +958,7 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "max:aws.applicationelb.healthy_host_count{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-c559b1b729/4451753f9c75d2da,targetgroup:targetgroup/k8s-bitcompu-bitcompu-e6b410483a/b3ef94cc9b663c2c} by {targetgroup}.fill(null)"
+                      "query": "max:aws.applicationelb.healthy_host_count{aws_account:987622176301,loadbalancer:app/k8s-bitcompu-bitcompu-445c5e7da1/5dc0fd64a29d3406,targetgroup:targetgroup/k8s-bitcompu-bitcompu-e6b410483a/cddb90f96d2e24e0} by {targetgroup}.fill(null)"
                     }
                   ],
                   "response_format": "timeseries"
@@ -1356,6 +1365,412 @@
       }
     },
     {
+      "id": 3359121595792494,
+      "definition": {
+        "background_color": "vivid_blue",
+        "layout_type": "ordered",
+        "show_title": true,
+        "title": "캐시 적중률",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "Redis 호출 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20service%3Aspring-boot%20operation_name%3Aredis.query"
+                }
+              ],
+              "description": "기본 노드 emr-platform-prod-redis-001 기준. 50% 미만 빨강, 80% 미만 노랑입니다. No Data 는 0% 가 아니라 미수신입니다.",
+              "precision": 1,
+              "requests": [
+                {
+                  "aggregator": "avg",
+                  "conditional_formats": [
+                    {
+                      "comparator": "<",
+                      "palette": "white_on_red",
+                      "value": 50
+                    },
+                    {
+                      "comparator": "<",
+                      "palette": "white_on_yellow",
+                      "value": 80
+                    },
+                    {
+                      "comparator": ">=",
+                      "palette": "white_on_green",
+                      "value": 80
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "rate",
+                      "number_format": {
+                        "unit": {
+                          "label": "%",
+                          "type": "custom_unit_label"
+                        }
+                      }
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "avg",
+                      "data_source": "metrics",
+                      "name": "rate",
+                      "query": "avg:aws.elasticache.cache_hit_rate{aws_account:987622176301,cacheclusterid:emr-platform-prod-redis-001}"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "time": {
+                "type": "live",
+                "unit": "hour",
+                "value": 1
+              },
+              "title": "캐시 적중률 · ElastiCache 지표",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 4,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "Redis 호출 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20service%3Aspring-boot%20operation_name%3Aredis.query"
+                }
+              ],
+              "description": "왼쪽 카드와 검산용입니다. 두 값이 어긋나면 지표 수집 쪽을 의심합니다. 적중과 미스가 모두 0 이면 값이 나오지 않습니다.",
+              "precision": 1,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "conditional_formats": [
+                    {
+                      "comparator": "<",
+                      "palette": "white_on_red",
+                      "value": 50
+                    },
+                    {
+                      "comparator": "<",
+                      "palette": "white_on_yellow",
+                      "value": 80
+                    },
+                    {
+                      "comparator": ">=",
+                      "palette": "white_on_green",
+                      "value": 80
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "100 * hits / (hits + misses)",
+                      "number_format": {
+                        "unit": {
+                          "label": "%",
+                          "type": "custom_unit_label"
+                        }
+                      }
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "hits",
+                      "query": "sum:aws.elasticache.cache_hits{aws_account:987622176301,cacheclusterid:emr-platform-prod-redis-001}.as_count()"
+                    },
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "misses",
+                      "query": "sum:aws.elasticache.cache_misses{aws_account:987622176301,cacheclusterid:emr-platform-prod-redis-001}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "time": {
+                "type": "live",
+                "unit": "hour",
+                "value": 1
+              },
+              "title": "캐시 적중률 · 적중/(적중+미스)",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 4,
+              "x": 4,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "description": "같은 1시간 동안 캐시에 값을 넣은 횟수입니다. 조회량에 비해 이 값이 거의 0 이면 캐시가 채워지지 않는다는 신호입니다.",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "sum",
+                  "formulas": [
+                    {
+                      "formula": "sets",
+                      "number_format": {
+                        "unit": {
+                          "label": "건",
+                          "type": "custom_unit_label"
+                        }
+                      }
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "sum",
+                      "data_source": "metrics",
+                      "name": "sets",
+                      "query": "sum:aws.elasticache.set_type_cmds{aws_account:987622176301,cacheclusterid:emr-platform-prod-redis-001}.as_count()"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "time": {
+                "type": "live",
+                "unit": "hour",
+                "value": 1
+              },
+              "title": "저장 명령 수",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 4,
+              "x": 8,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "Redis 호출 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20service%3Aspring-boot%20operation_name%3Aredis.query"
+                }
+              ],
+              "description": "노드별로 적중과 미스를 쌓아 보여줍니다. 전체 막대 높이가 조회량, 그 중 적중 몫이 캐시가 흡수한 양입니다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "bars",
+                  "formulas": [
+                    {
+                      "alias": "적중",
+                      "formula": "hits",
+                      "style": {
+                        "palette": "green",
+                        "palette_index": 2
+                      }
+                    },
+                    {
+                      "alias": "미스",
+                      "formula": "misses",
+                      "style": {
+                        "palette": "warm",
+                        "palette_index": 4
+                      }
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "hits",
+                      "query": "sum:aws.elasticache.cache_hits{aws_account:987622176301} by {cacheclusterid}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "misses",
+                      "query": "sum:aws.elasticache.cache_misses{aws_account:987622176301} by {cacheclusterid}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "적중 vs 미스 · 노드별 누적",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "description": "기본 노드 기준. 두 선이 겹쳐야 정상이며, 벌어지면 지표 수집을 의심합니다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "직접 계산 (%)",
+                      "formula": "100 * hits / (hits + misses)"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "hits",
+                      "query": "sum:aws.elasticache.cache_hits{aws_account:987622176301,cacheclusterid:emr-platform-prod-redis-001}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "misses",
+                      "query": "sum:aws.elasticache.cache_misses{aws_account:987622176301,cacheclusterid:emr-platform-prod-redis-001}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                },
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "ElastiCache 지표 (%)",
+                      "formula": "rate"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "rate",
+                      "query": "avg:aws.elasticache.cache_hit_rate{aws_account:987622176301,cacheclusterid:emr-platform-prod-redis-001}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "적중률 추이 · 계산값과 지표 대조 (%)",
+              "type": "timeseries",
+              "yaxis": {
+                "include_zero": true,
+                "max": "100",
+                "min": "0"
+              }
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "RDS 호출 트레이스",
+                  "link": "/apm/traces?query=env%3Aprod%20service%3Aspring-boot%20%40db.system%3Amysql"
+                }
+              ],
+              "description": "왼쪽 축은 Redis(emr-platform-prod-redis-001) 메모리 사용률, 오른쪽 축은 RDS(emr-platform-prod-rds) CPU 사용률과 메모리 사용률입니다. 셋 다 %이지만 Redis 쪽이 DB 보다 두 자릿수 작아 축을 나눴습니다. DB 메모리 사용률은 AWS 가 주는 지표가 아니라 100 * (1 - FreeableMemory / 4 GiB) 로 계산한 값이고, 4 GiB 는 현재 인스턴스 등급 db.t3.medium 의 메모리입니다. 등급을 바꾸면 이 식도 함께 고쳐야 합니다.",
+              "legend_columns": [
+                "avg",
+                "min",
+                "max",
+                "value"
+              ],
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "Redis 메모리 사용률 % (왼쪽)",
+                      "formula": "redis_mem"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "redis_mem",
+                      "query": "avg:aws.elasticache.database_memory_usage_percentage{aws_account:987622176301,cacheclusterid:emr-platform-prod-redis-001}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                },
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "DB CPU 사용률 % (오른쪽)",
+                      "formula": "db_cpu"
+                    },
+                    {
+                      "alias": "DB 메모리 사용률 % (오른쪽)",
+                      "formula": "100 * (1 - db_free_mem / 4294967296)"
+                    }
+                  ],
+                  "on_right_yaxis": true,
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "db_cpu",
+                      "query": "avg:aws.rds.cpuutilization{aws_account:987622176301,dbinstanceidentifier:emr-platform-prod-rds}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "db_free_mem",
+                      "query": "avg:aws.rds.freeable_memory{aws_account:987622176301,dbinstanceidentifier:emr-platform-prod-rds}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "right_yaxis": {
+                "include_zero": true,
+                "max": "100",
+                "min": "0"
+              },
+              "show_legend": true,
+              "time": {},
+              "title": "자원 여유 · Redis 메모리 사용률 · DB CPU · DB 메모리",
+              "type": "timeseries",
+              "yaxis": {
+                "include_zero": true,
+                "min": "0"
+              }
+            },
+            "layout": {
+              "height": 4,
+              "width": 12,
+              "x": 0,
+              "y": 6
+            }
+          }
+        ]
+      },
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 12,
+        "height": 11
+      }
+    },
+    {
       "id": 6325017025806480,
       "definition": {
         "background_color": "blue",
@@ -1364,6 +1779,94 @@
         "title": "Redis",
         "type": "group",
         "widgets": [
+          {
+            "definition": {
+              "description": "30초 검사 · 빈 구간은 미수신이며 0으로 채우지 않습니다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "check"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "check",
+                      "query": "min:emr.availability.dependency.success{env:prod,kube_cluster_name:emr-platform-prod,component:redis} by {check_id}.fill(null).rollup(min, 30)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "Redis PING · 1 성공 / 0 실패",
+              "type": "timeseries",
+              "yaxis": {
+                "max": "1",
+                "min": "0"
+              }
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "30초 검사 · 빈 구간은 미수신이며 0으로 채우지 않습니다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "check"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "check",
+                      "query": "min:emr.availability.dependency.duration{env:prod,kube_cluster_name:emr-platform-prod,component:redis} by {check_id}.fill(null).rollup(min, 30)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "검사 프로세스 전체 소요 시간 (ms) · 앱 응답 시간과 별도",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "background_color": "white",
+              "content": "Redis 명령 응답 검사입니다. 업무 키나 캐시 정합성은 읽지 않습니다.  **30초마다 검사 · 흐름도는 15초 조회 · 150초 이상 오래된 성공값은 정상으로 유지하지 않습니다.** 검사 초기(22:33–22:38 KST)의 일부 실패는 검사 Pod CPU 제한 조정 전 결과입니다.",
+              "font_size": "12",
+              "has_padding": true,
+              "show_tick": false,
+              "text_align": "left",
+              "type": "note",
+              "vertical_align": "top"
+            },
+            "layout": {
+              "height": 2,
+              "width": 12,
+              "x": 0,
+              "y": 4
+            }
+          },
           {
             "definition": {
               "autoscale": false,
@@ -1401,7 +1904,7 @@
               "height": 2,
               "width": 6,
               "x": 0,
-              "y": 0
+              "y": 6
             }
           },
           {
@@ -1441,7 +1944,7 @@
               "height": 2,
               "width": 6,
               "x": 6,
-              "y": 0
+              "y": 6
             }
           },
           {
@@ -1480,7 +1983,7 @@
               "height": 4,
               "width": 6,
               "x": 0,
-              "y": 2
+              "y": 8
             }
           },
           {
@@ -1519,7 +2022,7 @@
               "height": 4,
               "width": 6,
               "x": 6,
-              "y": 2
+              "y": 8
             }
           },
           {
@@ -1570,7 +2073,7 @@
               "height": 5,
               "width": 12,
               "x": 0,
-              "y": 6
+              "y": 12
             }
           },
           {
@@ -1621,16 +2124,16 @@
               "height": 5,
               "width": 12,
               "x": 0,
-              "y": 11
+              "y": 17
             }
           }
         ]
       },
       "layout": {
         "x": 0,
-        "y": 0,
+        "y": 11,
         "width": 12,
-        "height": 17
+        "height": 23
       }
     },
     {
@@ -1873,6 +2376,94 @@
         "widgets": [
           {
             "definition": {
+              "description": "30초 검사 · 빈 구간은 미수신이며 0으로 채우지 않습니다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "check"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "check",
+                      "query": "min:emr.availability.dependency.success{env:prod,kube_cluster_name:emr-platform-prod,component:file} by {check_id}.fill(null).rollup(min, 30)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "EFS 볼륨별 쓰기·읽기 · 1 성공 / 0 실패",
+              "type": "timeseries",
+              "yaxis": {
+                "max": "1",
+                "min": "0"
+              }
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "30초 검사 · 빈 구간은 미수신이며 0으로 채우지 않습니다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "check"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "check",
+                      "query": "min:emr.availability.dependency.duration{env:prod,kube_cluster_name:emr-platform-prod,component:file} by {check_id}.fill(null).rollup(min, 30)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "검사 프로세스 전체 소요 시간 (ms) · 앱 응답 시간과 별도",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "background_color": "white",
+              "content": "images-storage와 xray-storage 각각 검사 파일을 쓰고 fsync·읽기·삭제합니다. 환자 파일은 건드리지 않습니다.  **30초마다 검사 · 흐름도는 15초 조회 · 150초 이상 오래된 성공값은 정상으로 유지하지 않습니다.** 검사 초기(22:33–22:38 KST)의 일부 실패는 검사 Pod CPU 제한 조정 전 결과입니다.",
+              "font_size": "12",
+              "has_padding": true,
+              "show_tick": false,
+              "text_align": "left",
+              "type": "note",
+              "vertical_align": "top"
+            },
+            "layout": {
+              "height": 2,
+              "width": 12,
+              "x": 0,
+              "y": 4
+            }
+          },
+          {
+            "definition": {
               "autoscale": false,
               "custom_unit": "%",
               "precision": 2,
@@ -1889,7 +2480,7 @@
                       "aggregator": "last",
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "max:aws.efs.percent_iolimit{aws_account:987622176301,filesystemid:fs-09136b6014af0e495}"
+                      "query": "max:aws.efs.percent_iolimit{aws_account:987622176301,filesystemid:fs-0b7f163a74fda8ab1}"
                     }
                   ],
                   "response_format": "scalar"
@@ -1902,7 +2493,7 @@
               "height": 2,
               "width": 6,
               "x": 0,
-              "y": 0
+              "y": 6
             }
           },
           {
@@ -1922,7 +2513,7 @@
                       "aggregator": "last",
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "max:aws.efs.client_connections{aws_account:987622176301,filesystemid:fs-09136b6014af0e495}.rollup(sum, 60).as_count()"
+                      "query": "max:aws.efs.client_connections{aws_account:987622176301,filesystemid:fs-0b7f163a74fda8ab1}.rollup(sum, 60).as_count()"
                     }
                   ],
                   "response_format": "scalar"
@@ -1935,7 +2526,7 @@
               "height": 2,
               "width": 6,
               "x": 6,
-              "y": 0
+              "y": 6
             }
           },
           {
@@ -1954,7 +2545,7 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "max:aws.efs.percent_iolimit{aws_account:987622176301,filesystemid:fs-09136b6014af0e495}"
+                      "query": "max:aws.efs.percent_iolimit{aws_account:987622176301,filesystemid:fs-0b7f163a74fda8ab1}"
                     }
                   ],
                   "response_format": "timeseries"
@@ -1968,7 +2559,7 @@
               "height": 4,
               "width": 6,
               "x": 0,
-              "y": 2
+              "y": 8
             }
           },
           {
@@ -1988,7 +2579,7 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "max:aws.efs.client_connections{aws_account:987622176301,filesystemid:fs-09136b6014af0e495}.rollup(sum, 60).as_count()"
+                      "query": "max:aws.efs.client_connections{aws_account:987622176301,filesystemid:fs-0b7f163a74fda8ab1}.rollup(sum, 60).as_count()"
                     }
                   ],
                   "response_format": "timeseries"
@@ -2002,7 +2593,7 @@
               "height": 4,
               "width": 6,
               "x": 6,
-              "y": 2
+              "y": 8
             }
           },
           {
@@ -2053,7 +2644,7 @@
               "height": 5,
               "width": 12,
               "x": 0,
-              "y": 6
+              "y": 12
             }
           },
           {
@@ -2104,7 +2695,7 @@
               "height": 5,
               "width": 12,
               "x": 0,
-              "y": 11
+              "y": 17
             }
           }
         ]
@@ -2113,7 +2704,7 @@
         "x": 0,
         "y": 0,
         "width": 12,
-        "height": 17
+        "height": 23
       }
     },
     {
@@ -2125,6 +2716,94 @@
         "title": "RabbitMQ",
         "type": "group",
         "widgets": [
+          {
+            "definition": {
+              "description": "30초 검사 · 빈 구간은 미수신이며 0으로 채우지 않습니다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "check"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "check",
+                      "query": "min:emr.availability.dependency.success{env:prod,kube_cluster_name:emr-platform-prod,component:mq} by {check_id}.fill(null).rollup(min, 30)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "MQ TLS 인증·채널 연결 · 1 성공 / 0 실패",
+              "type": "timeseries",
+              "yaxis": {
+                "max": "1",
+                "min": "0"
+              }
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "description": "30초 검사 · 빈 구간은 미수신이며 0으로 채우지 않습니다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "formula": "check"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "check",
+                      "query": "min:emr.availability.dependency.duration{env:prod,kube_cluster_name:emr-platform-prod,component:mq} by {check_id}.fill(null).rollup(min, 30)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "검사 프로세스 전체 소요 시간 (ms) · 앱 응답 시간과 별도",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "background_color": "white",
+              "content": "TLS 검증·인증·채널 연결까지만 확인합니다. 업무 메시지를 발행·소비하지 않으며 Worker 완료 여부는 별도입니다.  **30초마다 검사 · 흐름도는 15초 조회 · 150초 이상 오래된 성공값은 정상으로 유지하지 않습니다.** 검사 초기(22:33–22:38 KST)의 일부 실패는 검사 Pod CPU 제한 조정 전 결과입니다.",
+              "font_size": "12",
+              "has_padding": true,
+              "show_tick": false,
+              "text_align": "left",
+              "type": "note",
+              "vertical_align": "top"
+            },
+            "layout": {
+              "height": 2,
+              "width": 12,
+              "x": 0,
+              "y": 4
+            }
+          },
           {
             "definition": {
               "custom_links": [
@@ -2170,7 +2849,7 @@
               "height": 4,
               "width": 6,
               "x": 0,
-              "y": 0
+              "y": 6
             }
           },
           {
@@ -2218,7 +2897,7 @@
               "height": 4,
               "width": 6,
               "x": 6,
-              "y": 0
+              "y": 6
             }
           },
           {
@@ -2267,7 +2946,7 @@
               "height": 5,
               "width": 6,
               "x": 0,
-              "y": 4
+              "y": 10
             }
           },
           {
@@ -2318,7 +2997,7 @@
               "height": 5,
               "width": 6,
               "x": 6,
-              "y": 4
+              "y": 10
             }
           },
           {
@@ -2352,7 +3031,7 @@
               "height": 3,
               "width": 4,
               "x": 0,
-              "y": 9
+              "y": 15
             }
           },
           {
@@ -2386,7 +3065,7 @@
               "height": 3,
               "width": 4,
               "x": 4,
-              "y": 9
+              "y": 15
             }
           },
           {
@@ -2419,7 +3098,7 @@
               "height": 3,
               "width": 4,
               "x": 8,
-              "y": 9
+              "y": 15
             }
           }
         ]
@@ -2428,155 +3107,230 @@
         "x": 0,
         "y": 0,
         "width": 12,
-        "height": 13
+        "height": 19
       }
     },
     {
       "id": 8788987221984790,
       "definition": {
-        "background_color": "blue",
+        "background_color": "purple",
         "layout_type": "ordered",
         "show_title": true,
-        "title": "비동기 Worker",
+        "title": "처방 검증 · 적체에서 작업 증거까지",
         "type": "group",
         "widgets": [
           {
             "definition": {
+              "autoscale": false,
               "custom_links": [
                 {
-                  "label": "비동기 처방 검증·진단서 대시보드",
-                  "link": "https://ap1.datadoghq.com/dashboard/8d8-qpk-meu"
+                  "label": "검증 작업 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod service:validation-agent @diagnostic.job_id:*&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                },
+                {
+                  "label": "검증 처리 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod service:validation-agent @emr.job.type:validation operation_name:Consumer&start={{timestamp_start}}&end={{timestamp_end}}&paused=true&historicalData=true"
                 }
               ],
-              "legend_layout": "horizontal",
+              "custom_unit": "건",
+              "precision": 0,
               "requests": [
                 {
-                  "display_type": "line",
+                  "aggregator": "last",
                   "formulas": [
                     {
-                      "alias": "작업 수",
                       "formula": "a"
                     }
                   ],
                   "queries": [
                     {
+                      "aggregator": "last",
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "max:emr.async_job.count{env:prod,aws_account:987622176301} by {job_type,job_status}"
+                      "query": "max:emr.async_job.count{env:prod,aws_account:987622176301,job_type:validation,job_status:pending}.fill(null)"
                     }
                   ],
-                  "response_format": "timeseries"
+                  "response_format": "scalar"
                 }
               ],
-              "show_legend": true,
-              "title": "현재 작업 수 · 종류/상태",
-              "type": "timeseries"
+              "title": "현재 검증 대기 · PENDING",
+              "type": "query_value"
             },
             "layout": {
-              "height": 4,
-              "width": 6,
+              "height": 2,
+              "width": 3,
               "x": 0,
               "y": 0
             }
           },
           {
             "definition": {
+              "autoscale": false,
               "custom_links": [
                 {
-                  "label": "비동기 처방 검증·진단서 대시보드",
-                  "link": "https://ap1.datadoghq.com/dashboard/8d8-qpk-meu"
+                  "label": "검증 작업 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod service:validation-agent @diagnostic.job_id:*&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                },
+                {
+                  "label": "검증 처리 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod service:validation-agent @emr.job.type:validation operation_name:Consumer&start={{timestamp_start}}&end={{timestamp_end}}&paused=true&historicalData=true"
                 }
               ],
-              "legend_layout": "horizontal",
+              "custom_unit": "건",
+              "precision": 0,
               "requests": [
                 {
-                  "display_type": "line",
+                  "aggregator": "last",
                   "formulas": [
                     {
-                      "alias": "나이",
                       "formula": "a"
                     }
                   ],
                   "queries": [
                     {
+                      "aggregator": "last",
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "max:emr.async_job.oldest_age{env:prod,aws_account:987622176301} by {job_type,job_status}"
+                      "query": "max:emr.async_job.count{env:prod,aws_account:987622176301,job_type:validation,job_status:running}.fill(null)"
                     }
                   ],
-                  "response_format": "timeseries"
+                  "response_format": "scalar"
                 }
               ],
-              "show_legend": true,
-              "title": "가장 오래된 작업 나이",
-              "type": "timeseries"
+              "title": "현재 처리 중 · RUNNING",
+              "type": "query_value"
             },
             "layout": {
-              "height": 4,
-              "width": 6,
+              "height": 2,
+              "width": 3,
+              "x": 3,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "검증 작업 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod service:validation-agent @diagnostic.job_id:*&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                },
+                {
+                  "label": "검증 처리 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod service:validation-agent @emr.job.type:validation operation_name:Consumer&start={{timestamp_start}}&end={{timestamp_end}}&paused=true&historicalData=true"
+                }
+              ],
+              "custom_unit": "s",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">=",
+                      "palette": "white_on_yellow",
+                      "value": 30
+                    },
+                    {
+                      "comparator": "<",
+                      "palette": "white_on_green",
+                      "value": 30
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "aggregator": "last",
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:emr.async_job.oldest_age{env:prod,aws_account:987622176301,job_type:validation,job_status:pending}.fill(null)"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "가장 오래된 대기",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 3,
               "x": 6,
               "y": 0
             }
           },
           {
             "definition": {
+              "autoscale": false,
               "custom_links": [
                 {
-                  "label": "비동기 처방 검증·진단서 대시보드",
-                  "link": "https://ap1.datadoghq.com/dashboard/8d8-qpk-meu"
+                  "label": "검증 작업 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod service:validation-agent @diagnostic.job_id:*&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                },
+                {
+                  "label": "검증 처리 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod service:validation-agent @emr.job.type:validation operation_name:Consumer&start={{timestamp_start}}&end={{timestamp_end}}&paused=true&historicalData=true"
                 }
               ],
-              "description": "수집 시점별 이동창",
-              "legend_layout": "horizontal",
+              "custom_unit": "개",
+              "precision": 0,
               "requests": [
                 {
-                  "display_type": "line",
+                  "aggregator": "last",
                   "formulas": [
                     {
-                      "alias": "완료",
                       "formula": "a"
                     }
                   ],
                   "queries": [
                     {
+                      "aggregator": "last",
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "max:emr.async_job.finished_5m{env:prod,aws_account:987622176301} by {job_type,job_status}"
+                      "query": "max:k8s.deployment.available{kube_namespace:bitcomputer,kube_deployment:validation-agent,kube_cluster_name:emr-platform-prod}.fill(null)"
                     }
                   ],
-                  "response_format": "timeseries"
+                  "response_format": "scalar"
                 }
               ],
-              "show_legend": true,
-              "title": "최근 5분 완료 작업",
-              "type": "timeseries"
+              "title": "검증 Worker Ready",
+              "type": "query_value"
             },
             "layout": {
-              "height": 4,
-              "width": 6,
-              "x": 0,
-              "y": 4
+              "height": 2,
+              "width": 3,
+              "x": 9,
+              "y": 0
             }
           },
           {
             "definition": {
               "custom_links": [
                 {
-                  "label": "파드 보기",
-                  "link": "/orchestration/explorer/pod?query=kube_deployment%3A{{kube_deployment.value}}"
+                  "label": "검증 작업 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod service:validation-agent @diagnostic.job_id:*&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                },
+                {
+                  "label": "검증 처리 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod service:validation-agent @emr.job.type:validation operation_name:Consumer&start={{timestamp_start}}&end={{timestamp_end}}&paused=true&historicalData=true"
                 }
               ],
+              "description": "DB 현재 재고입니다. 시간을 합산하지 않습니다.",
               "legend_layout": "horizontal",
               "requests": [
                 {
                   "display_type": "line",
                   "formulas": [
                     {
-                      "alias": "certificate-api",
+                      "alias": "PENDING",
                       "formula": "a"
                     },
                     {
-                      "alias": "validation-agent",
+                      "alias": "RUNNING",
                       "formula": "b"
                     }
                   ],
@@ -2584,71 +3338,493 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "max:k8s.deployment.available{kube_namespace:bitcomputer,kube_deployment:certificate-api,kube_cluster_name:emr-platform-prod} by {kube_deployment}.fill(null)"
+                      "query": "max:emr.async_job.count{env:prod,aws_account:987622176301,job_type:validation,job_status:pending}.fill(null)"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "max:k8s.deployment.available{kube_namespace:bitcomputer,kube_deployment:validation-agent,kube_cluster_name:emr-platform-prod} by {kube_deployment}.fill(null)"
+                      "query": "max:emr.async_job.count{env:prod,aws_account:987622176301,job_type:validation,job_status:running}.fill(null)"
                     }
                   ],
                   "response_format": "timeseries"
                 }
               ],
               "show_legend": true,
-              "title": "작업 Deployment Ready",
+              "title": "대기·실행 작업 추이",
               "type": "timeseries"
             },
             "layout": {
               "height": 4,
               "width": 6,
-              "x": 6,
-              "y": 4
+              "x": 0,
+              "y": 2
             }
           },
           {
             "definition": {
               "custom_links": [
                 {
-                  "label": "비동기 처방 검증·진단서 대시보드",
-                  "link": "https://ap1.datadoghq.com/dashboard/8d8-qpk-meu"
+                  "label": "검증 작업 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod service:validation-agent @diagnostic.job_id:*&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                },
+                {
+                  "label": "검증 처리 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod service:validation-agent @emr.job.type:validation operation_name:Consumer&start={{timestamp_start}}&end={{timestamp_end}}&paused=true&historicalData=true"
                 }
               ],
-              "has_search_bar": "auto",
+              "description": "PENDING은 생성 시각, RUNNING은 처리 시작 시각 기준입니다. 빈 데이터는 0으로 바꾸지 않습니다.",
+              "legend_layout": "horizontal",
               "requests": [
                 {
+                  "display_type": "line",
                   "formulas": [
                     {
-                      "alias": "현재 작업 수",
+                      "alias": "PENDING 대기 초",
                       "formula": "a"
                     },
                     {
-                      "alias": "최장 나이",
+                      "alias": "RUNNING 경과 초",
+                      "formula": "b"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:emr.async_job.oldest_age{env:prod,aws_account:987622176301,job_type:validation,job_status:pending}.fill(null)"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "max:emr.async_job.oldest_age{env:prod,aws_account:987622176301,job_type:validation,job_status:running}.fill(null)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "가장 오래 기다린 작업 · 진행 중 작업",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 2
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "검증 작업 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod service:validation-agent @diagnostic.job_id:*&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                },
+                {
+                  "label": "검증 처리 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod service:validation-agent @emr.job.type:validation operation_name:Consumer&start={{timestamp_start}}&end={{timestamp_end}}&paused=true&historicalData=true"
+                }
+              ],
+              "description": "단위 초. 종료된 작업만 기록되므로 미완료 적체는 위의 oldest age와 함께 봅니다. 개별 p95끼리 더하지 않습니다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "대기 p95",
+                      "formula": "a"
+                    },
+                    {
+                      "alias": "실행 p95",
                       "formula": "b"
                     },
                     {
-                      "alias": "최근 5분 완료",
+                      "alias": "생성→종료 p95",
                       "formula": "c"
                     }
                   ],
                   "queries": [
                     {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "p95:emr.async_job.duration{env:prod,aws_account:987622176301,job_type:validation,phase:queue_wait}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "p95:emr.async_job.duration{env:prod,aws_account:987622176301,job_type:validation,phase:run}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "c",
+                      "query": "p95:emr.async_job.duration{env:prod,aws_account:987622176301,job_type:validation,phase:total}"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "완료된 작업 · 대기와 실행 시간 p95",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 6
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "검증 작업 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod service:validation-agent @diagnostic.job_id:*&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                },
+                {
+                  "label": "검증 처리 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod service:validation-agent @emr.job.type:validation operation_name:Consumer&start={{timestamp_start}}&end={{timestamp_end}}&paused=true&historicalData=true"
+                }
+              ],
+              "description": "Ready는 Pod 생존입니다. 작업 완료나 소비자 연결을 보장하지 않습니다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "Ready Pod",
+                      "formula": "a"
+                    },
+                    {
+                      "alias": "RUNNING",
+                      "formula": "b"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:k8s.deployment.available{kube_namespace:bitcomputer,kube_deployment:validation-agent,kube_cluster_name:emr-platform-prod}.fill(null)"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "max:emr.async_job.count{env:prod,aws_account:987622176301,job_type:validation,job_status:running}.fill(null)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "처리 역량 · Ready Pod와 RUNNING",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 6
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "검증 작업 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod service:validation-agent @diagnostic.job_id:*&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                },
+                {
+                  "label": "검증 처리 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod service:validation-agent @emr.job.type:validation operation_name:Consumer&start={{timestamp_start}}&end={{timestamp_end}}&paused=true&historicalData=true"
+                }
+              ],
+              "description": "기본 60초 버킷. 넓은 시간 범위는 Datadog이 재집계할 수 있습니다. 발행 성공은 DB 저장 완료와 다릅니다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "발행 성공",
+                      "formula": "a"
+                    },
+                    {
+                      "alias": "발행 실패",
+                      "formula": "b"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:emr.async_job.publish{env:prod,aws_account:987622176301,job_type:validation,outcome:ok}.as_count().rollup(sum, 60)"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "sum:emr.async_job.publish{env:prod,aws_account:987622176301,job_type:validation,outcome:failed}.as_count().rollup(sum, 60)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "요청 발행량 · 시간 버킷별",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 0,
+              "y": 10
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "검증 작업 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod service:validation-agent @diagnostic.job_id:*&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                },
+                {
+                  "label": "검증 처리 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod service:validation-agent @emr.job.type:validation operation_name:Consumer&start={{timestamp_start}}&end={{timestamp_end}}&paused=true&historicalData=true"
+                }
+              ],
+              "description": "최근 5분 종료 건수를 5로 나눈 이동 평균입니다. 왼쪽 발행량과 집계 창이 다르므로 순간값을 직접 빼지 않습니다.",
+              "legend_layout": "horizontal",
+              "requests": [
+                {
+                  "display_type": "line",
+                  "formulas": [
+                    {
+                      "alias": "DONE /분",
+                      "formula": "a / 5"
+                    },
+                    {
+                      "alias": "FAILED /분",
+                      "formula": "b / 5"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:emr.async_job.finished_5m{env:prod,aws_account:987622176301,job_type:validation,job_status:done}.fill(null)"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "max:emr.async_job.finished_5m{env:prod,aws_account:987622176301,job_type:validation,job_status:failed}.fill(null)"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "show_legend": true,
+              "title": "DB 종료 처리량 · 최근 5분 평균/분",
+              "type": "timeseries"
+            },
+            "layout": {
+              "height": 4,
+              "width": 6,
+              "x": 6,
+              "y": 10
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "검증 작업 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod service:validation-agent @diagnostic.job_id:*&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                },
+                {
+                  "label": "검증 처리 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod service:validation-agent @emr.job.type:validation operation_name:Consumer&start={{timestamp_start}}&end={{timestamp_end}}&paused=true&historicalData=true"
+                }
+              ],
+              "custom_unit": "건",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
                       "aggregator": "last",
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "max:emr.async_job.count{env:prod,aws_account:987622176301} by {job_type,job_status}"
+                      "query": "max:emr.async_job.finished_5m{env:prod,aws_account:987622176301,job_type:validation,job_status:done}.fill(null)"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "최근 5분 DB 완료",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 4,
+              "x": 0,
+              "y": 14
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "검증 작업 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod service:validation-agent @diagnostic.job_id:*&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                },
+                {
+                  "label": "검증 처리 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod service:validation-agent @emr.job.type:validation operation_name:Consumer&start={{timestamp_start}}&end={{timestamp_end}}&paused=true&historicalData=true"
+                }
+              ],
+              "custom_unit": "건",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "palette": "white_on_red",
+                      "value": 0
                     },
+                    {
+                      "comparator": "=",
+                      "palette": "white_on_green",
+                      "value": 0
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
                     {
                       "aggregator": "last",
                       "data_source": "metrics",
-                      "name": "b",
-                      "query": "max:emr.async_job.oldest_age{env:prod,aws_account:987622176301} by {job_type,job_status}"
-                    },
+                      "name": "a",
+                      "query": "max:emr.async_job.finished_5m{env:prod,aws_account:987622176301,job_type:validation,job_status:failed}.fill(null)"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "최근 5분 DB 실패",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 4,
+              "x": 4,
+              "y": 14
+            }
+          },
+          {
+            "definition": {
+              "autoscale": false,
+              "custom_links": [
+                {
+                  "label": "검증 작업 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod service:validation-agent @diagnostic.job_id:*&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                },
+                {
+                  "label": "검증 처리 Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod service:validation-agent @emr.job.type:validation operation_name:Consumer&start={{timestamp_start}}&end={{timestamp_end}}&paused=true&historicalData=true"
+                }
+              ],
+              "custom_unit": "건",
+              "precision": 0,
+              "requests": [
+                {
+                  "aggregator": "last",
+                  "formulas": [
+                    {
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
                     {
                       "aggregator": "last",
                       "data_source": "metrics",
-                      "name": "c",
-                      "query": "max:emr.async_job.finished_5m{env:prod,aws_account:987622176301} by {job_type,job_status}"
+                      "name": "a",
+                      "query": "max:emr.async_job.count{env:prod,aws_account:987622176301,job_type:validation,job_status:failed}.fill(null)"
+                    }
+                  ],
+                  "response_format": "scalar"
+                }
+              ],
+              "title": "현재 DB 실패 재고",
+              "type": "query_value"
+            },
+            "layout": {
+              "height": 2,
+              "width": 4,
+              "x": 8,
+              "y": 14
+            }
+          },
+          {
+            "definition": {
+              "custom_links": [
+                {
+                  "label": "같은 작업 · 로그",
+                  "link": "https://ap1.datadoghq.com/logs?query=env:prod @diagnostic.job_id:{{@diagnostic.job_id.value}}&from_ts={{timestamp_start}}&to_ts={{timestamp_end}}&live=false"
+                },
+                {
+                  "label": "같은 작업 · Trace",
+                  "link": "https://ap1.datadoghq.com/apm/traces?query=env:prod @emr.job.id:{{@diagnostic.job_id.value}}&start={{timestamp_start}}&end={{timestamp_end}}&paused=true&historicalData=true"
+                }
+              ],
+              "description": "Worker 실행 시간이며 큐 대기 시간은 포함하지 않습니다. 로그 기록 수는 재시도·중복을 포함할 수 있습니다.",
+              "has_search_bar": "auto",
+              "requests": [
+                {
+                  "formulas": [
+                    {
+                      "alias": "실행 시간 (초)",
+                      "formula": "exec_ms / 1000"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "compute": {
+                        "aggregation": "max",
+                        "metric": "@diagnostic.elapsed_ms"
+                      },
+                      "data_source": "logs",
+                      "group_by": [
+                        {
+                          "facet": "@diagnostic.job_id",
+                          "limit": 20,
+                          "sort": {
+                            "aggregation": "max",
+                            "metric": "@diagnostic.elapsed_ms",
+                            "order": "desc"
+                          }
+                        }
+                      ],
+                      "indexes": [
+                        "*"
+                      ],
+                      "name": "exec_ms",
+                      "search": {
+                        "query": "env:prod service:validation-agent @diagnostic.job_id:* @diagnostic.code:(JOB_COMPLETED OR JOB_FAILED) @diagnostic.job_id:$validation_job.value"
+                      }
                     }
                   ],
                   "response_format": "scalar",
@@ -2664,41 +3840,40 @@
                   }
                 }
               ],
-              "title": "최신 작업 상태",
+              "title": "완료·실패 작업 · 실행 시간이 긴 순",
               "type": "query_table"
             },
             "layout": {
-              "height": 4,
+              "height": 5,
               "width": 12,
               "x": 0,
-              "y": 8
+              "y": 16
             }
           },
           {
             "definition": {
-              "description": "보관된 Span 행을 클릭하면 전체 Trace와 Logs를 조사할 수 있습니다. 표본 수는 전체 요청 수와 다릅니다.",
               "requests": [
                 {
                   "columns": [
                     {
                       "field": "timestamp",
-                      "width": "compact"
+                      "width": "auto"
                     },
                     {
-                      "field": "service",
-                      "width": "compact"
-                    },
-                    {
-                      "field": "resource_name",
-                      "width": "full"
+                      "field": "@emr.job.id",
+                      "width": "auto"
                     },
                     {
                       "field": "@duration",
-                      "width": "compact"
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@emr.job.result",
+                      "width": "auto"
                     },
                     {
                       "field": "status",
-                      "width": "compact"
+                      "width": "auto"
                     }
                   ],
                   "query": {
@@ -2706,7 +3881,7 @@
                     "indexes": [
                       "*"
                     ],
-                    "query_string": "env:prod service:(validation-agent OR certificate-api)",
+                    "query_string": "env:prod service:validation-agent @emr.job.type:validation operation_name:Consumer @emr.job.id:$validation_job.value",
                     "sort": {
                       "column": "timestamp",
                       "order": "desc"
@@ -2715,41 +3890,48 @@
                   "response_format": "event_list"
                 }
               ],
-              "title": "Worker 처리 · 보관된 Trace",
+              "title": "검증 처리 Trace · 행 클릭으로 호출 구간 조사",
               "type": "list_stream"
             },
             "layout": {
               "height": 5,
               "width": 12,
               "x": 0,
-              "y": 12
+              "y": 21
             }
           },
           {
             "definition": {
-              "description": "같은 서비스·시간대의 진단 로그입니다. Trace ID가 있는 기록만 동일 요청으로 연결됩니다.",
               "requests": [
                 {
                   "columns": [
                     {
                       "field": "timestamp",
-                      "width": "compact"
+                      "width": "auto"
                     },
                     {
                       "field": "service",
-                      "width": "compact"
+                      "width": "auto"
                     },
                     {
-                      "field": "status",
-                      "width": "compact"
+                      "field": "@diagnostic.job_id",
+                      "width": "auto"
                     },
                     {
                       "field": "@diagnostic.code",
-                      "width": "compact"
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@diagnostic.stage",
+                      "width": "auto"
+                    },
+                    {
+                      "field": "@diagnostic.elapsed_ms",
+                      "width": "auto"
                     },
                     {
                       "field": "trace_id",
-                      "width": "full"
+                      "width": "auto"
                     }
                   ],
                   "query": {
@@ -2757,7 +3939,7 @@
                     "indexes": [
                       "*"
                     ],
-                    "query_string": "env:prod service:(validation-agent OR certificate-api)",
+                    "query_string": "env:prod service:validation-agent @diagnostic.job_id:$validation_job.value @diagnostic.code:(JOB_COMPLETED OR JOB_FAILED OR MQ_RESULT_IGNORED OR MQ_PAYLOAD_INVALID)",
                     "sort": {
                       "column": "timestamp",
                       "order": "desc"
@@ -2766,14 +3948,14 @@
                   "response_format": "event_list"
                 }
               ],
-              "title": "Worker · 진단 로그",
+              "title": "검증 Worker 진단 로그 · 작업 ID로 결과 저장까지 연결",
               "type": "list_stream"
             },
             "layout": {
               "height": 5,
               "width": 12,
               "x": 0,
-              "y": 17
+              "y": 26
             }
           }
         ]
@@ -2782,7 +3964,7 @@
         "x": 0,
         "y": 0,
         "width": 12,
-        "height": 23
+        "height": 32
       }
     },
     {
