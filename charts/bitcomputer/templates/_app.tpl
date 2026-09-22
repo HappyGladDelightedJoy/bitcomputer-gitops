@@ -149,6 +149,15 @@ spec:
               mountPath: {{ .mountPath }}
             {{- end }}
           {{- end }}
+          {{- if $app.preStopSleepSeconds }}
+          # 종료 신호보다 먼저 잠깐 잔다. 그 사이 엔드포인트에서 빠진 파드를 ALB 가
+          # 대상에서 빼고, 이미 들어온 요청은 계속 처리된다. k8s 내장 sleep 이라
+          # 이미지에 sleep 바이너리가 없어도 된다.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ $app.preStopSleepSeconds }}
+          {{- end }}
           resources:
             {{- toYaml $app.resources | nindent 12 }}
       {{- if $app.volumes }}
@@ -187,5 +196,22 @@ spec:
         target:
           type: Utilization
           averageUtilization: {{ $app.autoscaling.cpu | default 70 }}
+{{- end }}
+{{- if $app.pdb }}
+---
+# 노드를 비울 때(Karpenter 통합·drift, 노드 그룹 롤링) 한 번에 쫓아낼 수 있는
+# 파드 수를 막는다. Deployment 롤링 배포에는 관여하지 않는다.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  minAvailable: {{ $app.pdb.minAvailable }}
+  selector:
+    matchLabels:
+      {{- $selector | nindent 6 }}
 {{- end }}
 {{- end -}}
