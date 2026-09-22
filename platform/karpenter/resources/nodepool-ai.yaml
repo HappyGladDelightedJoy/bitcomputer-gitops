@@ -37,3 +37,8 @@ spec:
   disruption:
     consolidationPolicy: WhenEmptyOrUnderutilized
     consolidateAfter: 1m
+    # drift 는 한 번에 한 대씩. 이유와 첫 줄의 뜻은 nodepool-general.yaml 참고.
+    budgets:
+      - nodes: "10%"
+      - nodes: "1"
+        reasons: ["Drifted"]

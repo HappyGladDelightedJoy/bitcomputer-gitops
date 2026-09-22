@@ -11,7 +11,20 @@ metadata:
   name: default
 spec:
   amiSelectorTerms:
-    - alias: al2023@latest
+    # **날짜로 고정한다. @latest 를 쓰지 않는다.** @latest 면 AWS 가 새 AMI 를 낼
+    # 때마다 모든 노드가 drift 로 교체되고, 어떤 AMI 로 돌았는지 git 에 남지 않는다.
+    #
+    # Karpenter 는 이 값을 SSM 파라미터
+    #   /aws/service/eks/optimized-ami/<클러스터 k8s 버전>/amazon-linux-2023/x86_64/
+    #   standard/amazon-eks-node-al2023-x86_64-standard-<k8s>-v<날짜>/image_id
+    # 로 푼다. 경로에 k8s 버전이 들어가므로 컨트롤 플레인을 올리면 같은 날짜의 새
+    # 버전 AMI 로 바뀌어 drift 가 생긴다 - 업그레이드 런북이 그동안 drift 를 잠근다.
+    #
+    # 보안 패치는 날짜를 올리는 PR 로 적용한다. 올리기 전에 지금 클러스터 버전의
+    # 그 날짜 파라미터가 있는지 확인한다(없으면 NodeClass 가 Ready 가 안 된다).
+    # v20260917: 2026-09-21 기준 1.34 · 1.35 recommended 와 같고, 떠 있는 노드의
+    # AMI(ami-0d017ea55d49d0e16)와 같아 이 값으로 바꿔도 노드가 교체되지 않는다.
+    - alias: al2023@v20260917
   # 테라폼 modules/45-karpenter/30-node-role.tf 의 인스턴스 프로파일 이름과 같다.
   instanceProfile: emr-platform-prod-karpenter-node
   subnetSelectorTerms:
