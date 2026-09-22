@@ -6,14 +6,14 @@ metadata:
 spec:
   project: gcp-app
   sources:
-  - repoURL: asia-northeast3-docker.pkg.dev/emr-dr-example/emr-charts
+  - repoURL: asia-northeast3-docker.pkg.dev/kdt4-4/emr-charts
     chart: emr-gcp-dr
     targetRevision: 0.4.0
     helm:
       releaseName: emr-dr
       valueFiles:
       - $values/envs/gcp-dr/values.yaml
-  - repoURL: https://asia-northeast3-git.developerconnect.dev/emr-dr-example/emr-platform-dr-github/bitcomputer-gitops
+  - repoURL: https://asia-northeast3-git.developerconnect.dev/269350746777/emr-platform-dr-github/bitcomputer-gitops
     targetRevision: main
     ref: values
   destination:
