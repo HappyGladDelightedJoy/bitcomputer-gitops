@@ -446,5 +446,42 @@ class AppObservabilityEnv(unittest.TestCase):
         self.assertIn("runtime", str(ctx.exception))
 
 
+class MvpAppsSurviveNodeDrain(unittest.TestCase):
+    """무중단 대상(frontend·spring-boot)만 PDB 와 preStop 을 갖는다."""
+
+    MVP = ("frontend", "spring-boot")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.prod = render()
+
+    def test_mvp_apps_have_pdb_matching_their_pods(self):
+        for name in self.MVP:
+            with self.subTest(app=name):
+                pdb = resource(self.prod, "PodDisruptionBudget", name)
+                deploy = resource(self.prod, "Deployment", name)
+                self.assertEqual(pdb["spec"]["minAvailable"], 1)
+                # selector 가 파드 라벨과 어긋나면 PDB 는 아무것도 지키지 않는다.
+                self.assertEqual(pdb["spec"]["selector"]["matchLabels"],
+                                 deploy["spec"]["selector"]["matchLabels"])
+                # 레플리카가 minAvailable 보다 많아야 노드를 비울 수 있다.
+                hpa = resource(self.prod, "HorizontalPodAutoscaler", name)
+                self.assertGreater(hpa["spec"]["minReplicas"], pdb["spec"]["minAvailable"])
+
+    def test_only_mvp_apps_have_pdb(self):
+        names = {doc["metadata"]["name"] for doc in self.prod
+                 if doc["kind"] == "PodDisruptionBudget"}
+        self.assertEqual(names, set(self.MVP))
+
+    def test_mvp_apps_sleep_before_termination(self):
+        for name in self.MVP:
+            with self.subTest(app=name):
+                spec = resource(self.prod, "Deployment", name)["spec"]["template"]["spec"]
+                sleep = spec["containers"][0]["lifecycle"]["preStop"]["sleep"]["seconds"]
+                grace = spec.get("terminationGracePeriodSeconds", 30)
+                self.assertGreater(sleep, 0)
+                self.assertLess(sleep, grace)
+
+
 if __name__ == "__main__":
     unittest.main()
