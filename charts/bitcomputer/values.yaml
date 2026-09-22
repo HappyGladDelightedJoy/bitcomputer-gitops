@@ -303,6 +303,17 @@ apps:
       min: 2
       max: 3
       cpu: 70
+    # **frontend 와 이 앱만 무중단 대상이다.** 일반 배포든 클러스터 작업이든 둘은
+    # 끊기지 않아야 하고, AI 앱은 다운타임을 감수한다.
+    #
+    # pdb: 노드를 비울 때 두 레플리카가 한꺼번에 쫓겨나지 않게 한다. general
+    # NodePool 은 통합(consolidation)으로 평소에도 수시로 노드를 비운다.
+    # preStopSleepSeconds: ALB 대상이 ip 라, 없으면 파드가 먼저 내려가고 ALB 가
+    # 뒤늦게 빼는 몇 초 동안 502 가 난다. server.shutdown=graceful 이 없는 것도
+    # 이 시간이 메운다. terminationGracePeriodSeconds(기본 30초)보다 짧아야 한다.
+    pdb:
+      minAvailable: 1
+    preStopSleepSeconds: 15
     volumes:
       - name: images
         claim: images-storage
@@ -333,11 +344,16 @@ apps:
       limits:
         memory: 768Mi
     # spring-boot 와 같은 이유로 min 2. 정문(ALB) 뒤에 있는 둘만 올린다 -
-    # 나머지는 spring-boot 가 클러스터 안에서 부르므로 재시도로 흡수된다.
+    # 나머지(AI 앱)는 다운타임을 감수한다. spring-boot 가 부를 때 재시도가 없으므로
+    # 그 앱이 재기동하는 동안의 요청은 실패한다.
     autoscaling:
       min: 2
       max: 3
       cpu: 70
+    # spring-boot 의 pdb 주석 참고.
+    pdb:
+      minAvailable: 1
+    preStopSleepSeconds: 15
 
   llm-gateway:
     ai: true
