@@ -34,7 +34,7 @@ prepare는 인터넷 있는 개발 PC/CI에서 실행한다. 게시 script의 pu
 
 배포 순서: 플랫폼/앱 이미지·차트 게시 → digest 포함 values 검토 → 사람 병합 → Argo 동기화. 공개 Github 직접 접근·ECR 다운로드를 GKE에 요구하지 않는다. PR을 닫으면 main/실행 환경은 변하지 않는다. 자동 PR·merge·DB 승격·DNS 전환은 이 workflow에서 하지 않는다.
 
-Pilot Light 노드 0에서는 Argo와 ESO도 멈춘다. 재기동 시 ESO를 먼저 정상화하고 두 repository Secret의 토큰 만료 시각을 확인한다. `appEnabled=true`는 infra의 live DB primary/write authority 확인 후 만든 activation values로만 변경한다. 앱 스위치가 실제 DR 전환 결정이나 DNS 변경을 대신하지 않는다.
+엄격한 Pilot Light에는 GKE·Argo·ESO가 존재하지 않는다. DR 선언 후 infra activation 1차 apply로 Bastion과 기반 리소스를 만들고, Bastion에서 GKE를 생성한 뒤 Workload Identity 2차 apply와 GitOps bootstrap을 실행한다. `appEnabled=true`는 live DB primary/write authority 확인 후 만든 activation values로만 변경한다. 앱 스위치가 실제 DR 전환 결정이나 DNS 변경을 대신하지 않는다. failback 뒤에는 앱 비활성화와 데이터 보존·무트래픽을 확인하고 GKE를 삭제한다.
 
 기존 Helm release `emr-dr`/namespace `bitcomputer`/PV/PVC 이름을 유지했다. Argo resource tracking은 annotation으로 설정했다. 기존 Helm 배포 인수 때 `helm uninstall`을 하지 않고, 이후 같은 앱/ESO를 Helm과 Argo가 동시에 변경하지 않는다. Argo 자체는 Bastion의 bootstrap/upgrade 절차로 관리한다.
 

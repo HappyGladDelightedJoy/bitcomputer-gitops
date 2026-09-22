@@ -19,7 +19,7 @@ sync-wave 5: 앱 Deployment(wave 0)와 ArangoDB 가 Healthy 가 된 뒤에 적�
 부분 적재 상태면 실패로 끝낸다 - "조금 들어갔다" 를 성공으로 보고하면 화면은
 도는데 데이터가 비는 상태가 만들어진다.
 */}}
-{{- if .Values.seed.data.enabled }}
+{{- if and .Values.failback.targetReady .Values.seed.data.enabled }}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -56,7 +56,7 @@ spec:
             limits: { memory: 2Gi }
 {{- end }}
 ---
-{{- if and .Values.seed.xray.enabled .Values.ai.enabled }}
+{{- if and .Values.failback.targetReady .Values.seed.xray.enabled .Values.ai.enabled }}
 {{- $xray := $.Values.apps.xraygraph }}
 {{/*
 xraygraph Deployment 와 같은 initContainers(squid-loader) 를 쓴다. tpl 로

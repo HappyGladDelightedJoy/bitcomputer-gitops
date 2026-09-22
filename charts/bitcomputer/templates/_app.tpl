@@ -21,6 +21,7 @@ HPA 가 관리하는 필드에 고정값을 같이 두면 배포할 때마다 re
 {{- $pullPolicy := $app.imagePullPolicy | default $root.Values.global.imagePullPolicy -}}
 {{- $nodeGroup := $app.nodeGroup | default "general" -}}
 {{- $hpaEnabled := and $app.autoscaling (gt ($app.autoscaling.max | int) 1) -}}
+{{- $certificateStorage := and (eq $name "spring-boot") (ne ($root.Values.storage.efs.accessPoints.certificates | default "") "") -}}
 ---
 apiVersion: v1
 kind: Service
@@ -142,16 +143,20 @@ spec:
             {{- end }}
           {{- end }}
           {{- end }}
-          {{- if $app.volumes }}
+          {{- if or $app.volumes $certificateStorage }}
           volumeMounts:
             {{- range $app.volumes }}
             - name: {{ .name }}
               mountPath: {{ .mountPath }}
             {{- end }}
+            {{- if $certificateStorage }}
+            - name: certificates
+              mountPath: /app/certificates
+            {{- end }}
           {{- end }}
           resources:
             {{- toYaml $app.resources | nindent 12 }}
-      {{- if $app.volumes }}
+      {{- if or $app.volumes $certificateStorage }}
       volumes:
         {{- range $app.volumes }}
         - name: {{ .name }}
@@ -161,6 +166,11 @@ spec:
           {{- else }}
           emptyDir: {}
           {{- end }}
+        {{- end }}
+        {{- if $certificateStorage }}
+        - name: certificates
+          persistentVolumeClaim:
+            claimName: certificates-storage
         {{- end }}
       {{- end }}
 {{- if $hpaEnabled }}

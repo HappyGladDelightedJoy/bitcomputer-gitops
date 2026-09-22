@@ -35,6 +35,22 @@ volumeBindingMode: Immediate
 ---
 # ReadWriteMany. EBS 로는 안 된다 - Spring 이 original/ 에, flask-radiology 가
 # overlay/ 에 같은 트리를 각자 쓴다.
+{{- if .Values.storage.efs.accessPoints.images }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: bitcomputer-images
+spec:
+  capacity: { storage: {{ .Values.storage.images.size }} }
+  accessModes: [ReadWriteMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: efs-static
+  mountOptions: [tls]
+  csi:
+    driver: efs.csi.aws.com
+    volumeHandle: {{ printf "%s::%s" .Values.storage.efs.fileSystemId .Values.storage.efs.accessPoints.images | quote }}
+---
+{{- end }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -44,11 +60,44 @@ metadata:
     {{- include "bitcomputer.labels" (dict "name" "images-storage" "root" $) | nindent 4 }}
 spec:
   accessModes: [ReadWriteMany]
+  {{- if .Values.storage.efs.accessPoints.images }}
+  storageClassName: efs-static
+  volumeName: bitcomputer-images
+  {{- else }}
   storageClassName: efs
+  {{- end }}
   resources:
     requests:
       # EFS 는 탄력적이라 이 값이 실제 할당을 정하지 않는다. API 가 요구해서 적는다.
       storage: {{ .Values.storage.images.size }}
+{{- if .Values.storage.efs.accessPoints.certificates }}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: bitcomputer-certificates
+spec:
+  capacity: { storage: 5Gi }
+  accessModes: [ReadWriteMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: efs-static
+  mountOptions: [tls]
+  csi:
+    driver: efs.csi.aws.com
+    volumeHandle: {{ printf "%s::%s" .Values.storage.efs.fileSystemId .Values.storage.efs.accessPoints.certificates | quote }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: certificates-storage
+  namespace: {{ .Release.Namespace }}
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: efs-static
+  volumeName: bitcomputer-certificates
+  resources:
+    requests: { storage: 5Gi }
+{{- end }}
 {{- if .Values.ai.enabled }}
 ---
 apiVersion: v1
