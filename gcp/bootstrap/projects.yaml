@@ -8,8 +8,8 @@ items:
     namespace: argocd
   spec:
     sourceRepos:
-    - https://asia-northeast3-git.developerconnect.dev/emr-dr-example/emr-platform-dr-github/bitcomputer-gitops
-    - asia-northeast3-docker.pkg.dev/emr-dr-example/emr-charts
+    - https://asia-northeast3-git.developerconnect.dev/269350746777/emr-platform-dr-github/bitcomputer-gitops
+    - asia-northeast3-docker.pkg.dev/kdt4-4/emr-charts
     destinations:
     - server: https://kubernetes.default.svc
       namespace: argocd
@@ -24,8 +24,8 @@ items:
     namespace: argocd
   spec:
     sourceRepos:
-    - https://asia-northeast3-git.developerconnect.dev/emr-dr-example/emr-platform-dr-github/bitcomputer-gitops
-    - asia-northeast3-docker.pkg.dev/emr-dr-example/emr-charts
+    - https://asia-northeast3-git.developerconnect.dev/269350746777/emr-platform-dr-github/bitcomputer-gitops
+    - asia-northeast3-docker.pkg.dev/kdt4-4/emr-charts
     destinations:
     - server: https://kubernetes.default.svc
       namespace: bitcomputer
@@ -44,8 +44,8 @@ items:
     namespace: argocd
   spec:
     sourceRepos:
-    - https://asia-northeast3-git.developerconnect.dev/emr-dr-example/emr-platform-dr-github/bitcomputer-gitops
-    - asia-northeast3-docker.pkg.dev/emr-dr-example/emr-charts
+    - https://asia-northeast3-git.developerconnect.dev/269350746777/emr-platform-dr-github/bitcomputer-gitops
+    - asia-northeast3-docker.pkg.dev/kdt4-4/emr-charts
     destinations:
     - server: https://kubernetes.default.svc
       namespace: external-secrets

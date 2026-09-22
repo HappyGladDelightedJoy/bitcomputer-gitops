@@ -7,19 +7,19 @@ items:
     name: gitops-reader
     namespace: argocd
     annotations:
-      iam.gke.io/gcp-service-account: emr-platform-dr-gitops@emr-dr-example.iam.gserviceaccount.com
+      iam.gke.io/gcp-service-account: emr-platform-dr-gitops@kdt4-4.iam.gserviceaccount.com
 - apiVersion: generators.external-secrets.io/v1alpha1
   kind: GCRAccessToken
   metadata:
     name: gitops-token
     namespace: argocd
   spec:
-    projectID: emr-dr-example
+    projectID: kdt4-4
     auth:
       workloadIdentity:
         serviceAccountRef:
           name: gitops-reader
-        clusterProjectID: emr-dr-example
+        clusterProjectID: kdt4-4
         clusterLocation: asia-northeast3
         clusterName: emr-platform-dr
 - apiVersion: external-secrets.io/v1
@@ -43,7 +43,7 @@ items:
             emr.io/token-expiry: '{{ .expiry }}'
         data:
           type: git
-          url: https://asia-northeast3-git.developerconnect.dev/emr-dr-example/emr-platform-dr-github/bitcomputer-gitops
+          url: https://asia-northeast3-git.developerconnect.dev/269350746777/emr-platform-dr-github/bitcomputer-gitops
           username: unused
           password: '{{ .password }}'
     dataFrom:
@@ -73,7 +73,7 @@ items:
             emr.io/token-expiry: '{{ .expiry }}'
         data:
           type: helm
-          url: asia-northeast3-docker.pkg.dev/emr-dr-example/emr-charts
+          url: asia-northeast3-docker.pkg.dev/kdt4-4/emr-charts
           username: '{{ .username }}'
           password: '{{ .password }}'
           enableOCI: 'true'

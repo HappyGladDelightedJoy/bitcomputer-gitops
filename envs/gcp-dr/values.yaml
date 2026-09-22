@@ -1,11 +1,11 @@
-projectId: emr-dr-example
+projectId: kdt4-4
 appEnabled: false
 namespace: bitcomputer
 replicas: 2
 images:
   frontend: asia-northeast3-docker.pkg.dev/kdt4-4/emr-images/frontend@sha256:9bc832ea716fa72794de5cada06f7b403d4b97f9749273cef50457c1457f9965
   springBoot: asia-northeast3-docker.pkg.dev/kdt4-4/emr-images/spring-boot@sha256:cb1ae76b39aa02587f04977097261309eb928616d49195e2a4a10d038c6da23e
-  sqlProxy: asia-northeast3-docker.pkg.dev/emr-dr-example/emr-mirror/cloud-sql-proxy@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  sqlProxy: asia-northeast3-docker.pkg.dev/kdt4-4/emr-mirror/cloud-sql-proxy@sha256:650ef1c048f0adf1d1438f8d9ce07de978e22dca7a928ebf762c7883c7f3fa3f
 autoscaling:
   enabled: true
   minReplicas: 2
@@ -13,37 +13,37 @@ autoscaling:
   targetCPUUtilizationPercentage: 70
 revision: 3a760557d80202ad07004f985c08682ce49c523d
 chartVersion: 0.4.0
-registry: asia-northeast3-docker.pkg.dev/emr-dr-example/emr-charts
+registry: asia-northeast3-docker.pkg.dev/kdt4-4/emr-charts
 serviceAccount:
   name: bitcomputer
-  email: emr-dr-app@emr-dr-example.iam.gserviceaccount.com
+  email: emr-platform-dr-app@kdt4-4.iam.gserviceaccount.com
 secret:
   id: emr-platform-dr-app
   refreshInterval: 1m
 eso:
   namespace: external-secrets
   serviceAccount: external-secrets
-  email: emr-platform-dr-eso@emr-dr-example.iam.gserviceaccount.com
+  email: emr-platform-dr-eso@kdt4-4.iam.gserviceaccount.com
 sql:
   instance: emr-platform-dr-mysql
-  connectionName: emr-dr-example:asia-northeast3:emr-platform-dr-mysql
-  database: emr
+  connectionName: kdt4-4:asia-northeast3:emr-platform-dr-mysql
+  database: bitcomputer
 redis:
-  host: 10.90.1.2
-  port: 6379
+  host: 10.90.24.188
+  port: 6378
 filestore:
-  ip: 10.90.2.2
+  ip: 10.90.19.2
   share: emr
-  instance: emr-dr-files
-  location: asia-northeast3-a
+  instance: emr-platform-dr-files
+  location: asia-northeast3
   zone: asia-northeast3-a
   capacity: 1024Gi
   gkeVersion: 1.35.8-gke.1036000
 gateway:
-  hostname: emr.example.com
-  addressName: emr-dr-https
-  certificateMap: emr-dr-https
-  securityPolicy: emr-dr-edge
+  hostname: www.bespin-global.cloud
+  addressName: emr-platform-dr-https
+  certificateMap: emr-platform-dr-https
+  securityPolicy: emr-platform-dr-edge
   cdn:
     enabled: true
     cacheMode: CACHE_ALL_STATIC

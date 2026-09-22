@@ -6,7 +6,7 @@ metadata:
 spec:
   project: gcp-bootstrap
   source:
-    repoURL: https://asia-northeast3-git.developerconnect.dev/emr-dr-example/emr-platform-dr-github/bitcomputer-gitops
+    repoURL: https://asia-northeast3-git.developerconnect.dev/269350746777/emr-platform-dr-github/bitcomputer-gitops
     targetRevision: main
     path: gcp/argocd
   destination:

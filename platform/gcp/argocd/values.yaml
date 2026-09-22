@@ -1,12 +1,12 @@
 fullnameOverride: argocd
 global:
   image:
-    repository: asia-northeast3-docker.pkg.dev/emr-dr-example/emr-mirror/argocd
-    tag: v3.5.3@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+    repository: asia-northeast3-docker.pkg.dev/kdt4-4/emr-mirror/argocd
+    tag: v3.5.3@sha256:5a7367b15ab5c9fcce917954ec74527c8e401671756611654a9d998d9fff0662
 redis:
   image:
-    repository: asia-northeast3-docker.pkg.dev/emr-dr-example/emr-mirror/argocd-redis
-    tag: 8.6.4-alpine@sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+    repository: asia-northeast3-docker.pkg.dev/kdt4-4/emr-mirror/argocd-redis
+    tag: 8.6.4-alpine@sha256:c64af41b8fc06a2d9b8fde812dd781aa157bed6fcf8ae1656ad4e79f3f9fc9b1
 redis-ha:
   enabled: false
 dex:

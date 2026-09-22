@@ -1,21 +1,15 @@
 fullnameOverride: external-secrets
 installCRDs: true
-image:
-  repository: asia-northeast3-docker.pkg.dev/emr-dr-example/emr-mirror/external-secrets
-  tag: v2.10.0@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+image: &id001
+  repository: asia-northeast3-docker.pkg.dev/kdt4-4/emr-mirror/external-secrets
+  tag: v2.10.0@sha256:7881e1d92c771428f4f180f607b7418515a577094f911fd72cd8740f0234450e
   flavour: ''
 serviceAccount:
   name: external-secrets
   create: true
   annotations:
-    iam.gke.io/gcp-service-account: emr-platform-dr-eso@emr-dr-example.iam.gserviceaccount.com
+    iam.gke.io/gcp-service-account: emr-platform-dr-eso@kdt4-4.iam.gserviceaccount.com
 webhook:
-  image:
-    repository: asia-northeast3-docker.pkg.dev/emr-dr-example/emr-mirror/external-secrets
-    tag: v2.10.0@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-    flavour: ''
+  image: *id001
 certController:
-  image:
-    repository: asia-northeast3-docker.pkg.dev/emr-dr-example/emr-mirror/external-secrets
-    tag: v2.10.0@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-    flavour: ''
+  image: *id001
