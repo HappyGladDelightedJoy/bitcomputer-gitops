@@ -70,7 +70,7 @@ apps:
   spring-boot:
     image: { tag: "sha-1e3a9ba" }
   frontend:
-    image: { tag: "sha-4a935cd" }
+    image: { tag: "sha-10c5385" }
   llm-gateway:
     image: { tag: "sha-4a935cd" }
   prescription-api:
