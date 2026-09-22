@@ -3,15 +3,15 @@ appEnabled: false
 namespace: bitcomputer
 replicas: 2
 images:
-  frontend: asia-northeast3-docker.pkg.dev/emr-dr-example/emr-images/frontend@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-  springBoot: asia-northeast3-docker.pkg.dev/emr-dr-example/emr-images/spring-boot@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  frontend: asia-northeast3-docker.pkg.dev/kdt4-4/emr-images/frontend@sha256:9bc832ea716fa72794de5cada06f7b403d4b97f9749273cef50457c1457f9965
+  springBoot: asia-northeast3-docker.pkg.dev/kdt4-4/emr-images/spring-boot@sha256:cb1ae76b39aa02587f04977097261309eb928616d49195e2a4a10d038c6da23e
   sqlProxy: asia-northeast3-docker.pkg.dev/emr-dr-example/emr-mirror/cloud-sql-proxy@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 autoscaling:
   enabled: true
   minReplicas: 2
   maxReplicas: 6
   targetCPUUtilizationPercentage: 70
-revision: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+revision: 3a760557d80202ad07004f985c08682ce49c523d
 chartVersion: 0.4.0
 registry: asia-northeast3-docker.pkg.dev/emr-dr-example/emr-charts
 serviceAccount:
