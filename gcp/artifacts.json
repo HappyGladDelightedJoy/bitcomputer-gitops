@@ -1,0 +1,13 @@
+{
+  "platform": "linux/amd64",
+  "images": [
+    {"name": "argocd", "tag": "v3.5.3", "source": "quay.io/argoproj/argocd@sha256:5a7367b15ab5c9fcce917954ec74527c8e401671756611654a9d998d9fff0662"},
+    {"name": "argocd-redis", "tag": "8.6.4-alpine", "source": "docker.io/library/redis@sha256:c64af41b8fc06a2d9b8fde812dd781aa157bed6fcf8ae1656ad4e79f3f9fc9b1"},
+    {"name": "external-secrets", "tag": "v2.10.0", "source": "ghcr.io/external-secrets/external-secrets@sha256:7881e1d92c771428f4f180f607b7418515a577094f911fd72cd8740f0234450e"},
+    {"name": "cloud-sql-proxy", "tag": "2.18.1", "source": "gcr.io/cloud-sql-connectors/cloud-sql-proxy@sha256:650ef1c048f0adf1d1438f8d9ce07de978e22dca7a928ebf762c7883c7f3fa3f"}
+  ],
+  "charts": [
+    {"name": "argo-cd", "version": "10.9.2", "url": "https://github.com/argoproj/argo-helm/releases/download/argo-cd-10.9.2/argo-cd-10.9.2.tgz", "sha256": "970ced346a0ddc3e475a7ff780e9b9c2fdebc07d9a367d2edb6ef4f49832c24a"},
+    {"name": "external-secrets", "version": "2.10.0", "url": "https://github.com/external-secrets/external-secrets/releases/download/helm-chart-2.10.0/external-secrets-2.10.0.tgz", "sha256": "b96e948fff3674638b5d3f9e43886f3796e04739c4b4127929aed2ddac7d1418"}
+  ]
+}

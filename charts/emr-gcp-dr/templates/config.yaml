@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: emr-dr-config
+data:
+  SPRING_PROFILES_ACTIVE: docker,dr
+  FEATURES_AI_ENABLED: 'false'
+  SPRING_DATASOURCE_URL: {{ printf "jdbc:mysql://127.0.0.1:3306/%s?sslMode=DISABLED&allowPublicKeyRetrieval=true&serverTimezone=UTC&useUnicode=true&characterEncoding=utf8" .Values.sql.database | quote }}
+  MYSQL_HOST: '127.0.0.1'
+  MYSQL_PORT: '3306'
+  MYSQL_DATABASE: {{ .Values.sql.database | quote }}
+  SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+  SPRING_SQL_INIT_MODE: never
+  SPRING_JPA_SHOW_SQL: 'false'
+  SERVER_FORWARD_HEADERS_STRATEGY: framework
+  AUTH_COOKIE_SECURE: 'true'
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash
+  REDIS_HOST: {{ required "redis.host required" .Values.redis.host | quote }}
+  REDIS_PORT: {{ .Values.redis.port | quote }}
+  SPRING_DATA_REDIS_SSL_ENABLED: 'true'
+  SPRING_DATA_REDIS_SSL_BUNDLE: redis
+  SPRING_SSL_BUNDLE_PEM_REDIS_TRUSTSTORE_CERTIFICATE: file:/var/run/emr-secrets/redis-ca.pem
+  EMR_REDIS_SSL_VERIFY_MODE: CA
+  ARANGO_PASSWORD: unused-in-dr
+  CORS_ALLOWED_ORIGINS: {{ printf "https://%s" (required "gateway.hostname required" .Values.gateway.hostname) | quote }}
+  MEDICAL_CERTIFICATE_STORAGE_PATH: /app/certificates
+  IMAGE_STORAGE_PATH: /app/BitComputer/images
+  VALIDATION_SCHEDULER_ENABLED: 'false'
+  OTEL_SDK_DISABLED: 'true'

@@ -185,6 +185,32 @@ class ProdSeedModes(unittest.TestCase):
         claims = {d["metadata"]["name"] for d in docs if d["kind"] == "PersistentVolumeClaim"}
         self.assertTrue({"arango-data", "images-storage", "xray-storage"} <= claims)
 
+    def test_failback_fence_removes_workloads_and_seed_but_keeps_storage(self):
+        docs = render("--set", "failback.targetReady=false")
+        self.assertFalse(any(d["kind"] == "Deployment" for d in docs))
+        self.assertFalse(any(d["kind"] == "Service" for d in docs))
+        self.assertFalse(any(d["kind"] == "Job" and d["metadata"]["name"].startswith(("seed-data-", "seed-xray-"))
+                             for d in docs))
+        claims = {d["metadata"]["name"] for d in docs if d["kind"] == "PersistentVolumeClaim"}
+        self.assertTrue({"arango-data", "images-storage", "xray-storage"} <= claims)
+
+    def test_prod_prevents_schema_mutation_during_failback(self):
+        values = yaml.safe_load((ROOT / "envs/prod/values.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(values["config"]["SPRING_JPA_HIBERNATE_DDL_AUTO"], "validate")
+        self.assertEqual(values["config"]["SPRING_SQL_INIT_MODE"], "never")
+
+    def test_fixed_failback_access_points_bind_images_and_certificates(self):
+        docs = render("--set-string", "storage.efs.fileSystemId=fs-0123456789abcdef0",
+                      "--set-string", "storage.efs.accessPoints.images=fsap-images",
+                      "--set-string", "storage.efs.accessPoints.certificates=fsap-certificates")
+        images = resource(docs, "PersistentVolume", "bitcomputer-images")
+        certs = resource(docs, "PersistentVolume", "bitcomputer-certificates")
+        self.assertEqual(images["spec"]["csi"]["volumeHandle"], "fs-0123456789abcdef0::fsap-images")
+        self.assertEqual(certs["spec"]["csi"]["volumeHandle"], "fs-0123456789abcdef0::fsap-certificates")
+        spring = deployment(docs, "spring-boot")
+        mounts = {item["name"]: item["mountPath"] for item in spring["spec"]["template"]["spec"]["containers"][0]["volumeMounts"]}
+        self.assertEqual(mounts["certificates"], "/app/certificates")
+
 
 JAVA_AGENT = "-javaagent:/opt/otel/opentelemetry-javaagent.jar"
 # 앱 → runtime. 여기 없는 Deployment(frontend·flask-radiology·arangodb)는 계측하지 않는다.

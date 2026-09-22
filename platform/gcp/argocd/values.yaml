@@ -1,0 +1,28 @@
+fullnameOverride: argocd
+global:
+  image:
+    repository: asia-northeast3-docker.pkg.dev/emr-dr-example/emr-mirror/argocd
+    tag: v3.5.3@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+redis:
+  image:
+    repository: asia-northeast3-docker.pkg.dev/emr-dr-example/emr-mirror/argocd-redis
+    tag: 8.6.4-alpine@sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+redis-ha:
+  enabled: false
+dex:
+  enabled: false
+notifications:
+  enabled: false
+applicationSet:
+  enabled: false
+server:
+  service:
+    type: ClusterIP
+  ingress:
+    enabled: false
+configs:
+  cm:
+    application.resourceTrackingMethod: annotation
+    timeout.reconciliation: 180s
+  params:
+    server.insecure: false

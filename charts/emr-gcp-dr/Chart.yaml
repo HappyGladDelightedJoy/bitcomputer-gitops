@@ -1,0 +1,6 @@
+apiVersion: v2
+name: emr-gcp-dr
+description: GCP private DR core EMR, without AI or MQ
+type: application
+version: 0.4.0
+kubeVersion: '>=1.35.2-0'

@@ -127,11 +127,13 @@ jobs:
             -summary /tmp/dr.yaml
 
       # 원본 YAML 문법과 내장 리소스 스키마도 검사한다. 외부 CR 스키마는 없으면 건너뛴다.
+      # platform 아래 Helm values 파일은 Kubernetes 리소스가 아니므로 입력에서 제외한다.
       - name: kubeconform (platform·bootstrap·argocd)
         run: |
-          kubeconform -strict -ignore-missing-schemas \
-            -kubernetes-version "${KUBERNETES_VERSION}" \
-            -summary platform bootstrap argocd
+          find platform bootstrap argocd -type f -name '*.yaml' \
+            ! -path 'platform/gcp/*/values.yaml' -print0 \
+            | xargs -0 kubeconform -strict -ignore-missing-schemas \
+                -kubernetes-version "${KUBERNETES_VERSION}" -summary
 
       # Chart.yaml version 과 Application targetRevision 이 어긋나면 여기서 막는다.
       # PR 이면 차트를 고치고도 버전을 안 올린 경우까지 본다 - 병합 뒤 태그 생성과

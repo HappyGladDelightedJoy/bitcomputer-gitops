@@ -1,0 +1,44 @@
+{{- $location := required "Filestore location or legacy zone required" (default .Values.filestore.zone .Values.filestore.location) }}
+{{- if regexMatch "^[a-z]+(-[a-z]+)+[0-9]+$" $location }}
+{{- $version := .Values.filestore.gkeVersion }}
+{{- if or (not (regexMatch "^v?[0-9]+\\.[0-9]+\\.[0-9]+-gke\\.[0-9]+$" $version)) (not (semverCompare ">=1.33.4-gke.1172000" $version)) }}
+{{- fail (printf "REGIONAL Filestore requires GKE >=1.33.4-gke.1172000; filestore.gkeVersion=%s; verify the live cluster during bootstrap" $version) }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ printf "%s-emr-files" .Release.Namespace }}
+  annotations:
+    helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  capacity:
+    storage: {{ .Values.filestore.capacity }}
+  accessModes: [ReadWriteMany]
+  storageClassName: ''
+  persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    namespace: {{ .Release.Namespace }}
+    name: emr-files
+  csi:
+    driver: filestore.csi.storage.gke.io
+    volumeHandle: {{ printf "modeInstance/%s/%s/%s" $location (required "Filestore instance required" .Values.filestore.instance) .Values.filestore.share | quote }}
+    volumeAttributes:
+      ip: {{ required "Filestore IP required" .Values.filestore.ip | quote }}
+      volume: {{ .Values.filestore.share | quote }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: emr-files
+  annotations:
+    helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: ''
+  volumeName: {{ printf "%s-emr-files" .Release.Namespace }}
+  resources:
+    requests:
+      storage: {{ .Values.filestore.capacity }}

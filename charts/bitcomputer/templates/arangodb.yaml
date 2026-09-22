@@ -2,7 +2,7 @@
 PoC 에서 돌린 ArangoDB 매니페스트를 그대로 옮긴다. 여기 담긴 주석은 전부 실패를 겪고 나서
 남긴 것들이라 문구를 거의 바꾸지 않았다.
 */}}
-{{- if .Values.ai.enabled }}
+{{- if and .Values.failback.targetReady .Values.ai.enabled }}
 {{- $labels := include "bitcomputer.labels" (dict "name" "arangodb" "root" $) }}
 {{- $selector := include "bitcomputer.selectorLabels" (dict "name" "arangodb") }}
 apiVersion: v1
