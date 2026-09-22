@@ -42,3 +42,16 @@ spec:
     # 빈 노드는 즉시, 덜 찬 노드는 재배치해 통합한다(기본값이지만 명시한다).
     consolidationPolicy: WhenEmptyOrUnderutilized
     consolidateAfter: 1m
+    # **drift(AMI 교체)는 한 번에 한 대씩.** EC2NodeClass 가 al2023@latest 라 새
+    # AMI 가 나오거나 컨트롤 플레인 버전을 올릴 때마다 노드 전체가 drift 된다.
+    # frontend·spring-boot 의 PDB 와 함께 두 레플리카가 차례로 옮겨지게 한다.
+    #
+    # budgets 를 적으면 기본값(nodes 10%)이 사라진다. reasons 없는 첫 줄이 그
+    # 기본값을 그대로 되살린다 - 없으면 Empty·Underutilized 에 예산이 없어진다.
+    #
+    # expireAfter(720h) 만료는 강제 교체라 이 예산을 따르지 않는다.
+    # 클러스터 업그레이드 동안에만 Drifted 를 "0" 으로 잠근다(노션 런북 1.34 → 1.35).
+    budgets:
+      - nodes: "10%"
+      - nodes: "1"
+        reasons: ["Drifted"]
