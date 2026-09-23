@@ -1,5 +1,5 @@
 projectId: kdt4-4
-appEnabled: false
+appEnabled: true
 namespace: bitcomputer
 replicas: 2
 images:
