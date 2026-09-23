@@ -17,7 +17,7 @@ spec:
   project: default
 
   source:
-    repoURL: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror
+    repoURL: 642323425230.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror
     chart: aws-load-balancer-controller
     targetRevision: 3.5.0
     helm:
@@ -34,7 +34,7 @@ spec:
           create: false
           name: aws-load-balancer-controller
         image:
-          repository: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/aws-load-balancer-controller
+          repository: 642323425230.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/aws-load-balancer-controller
           tag: v3.5.0
         nodeSelector:
           workload: system

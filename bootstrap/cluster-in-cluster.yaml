@@ -20,5 +20,5 @@ metadata:
 type: Opaque
 stringData:
   name: in-cluster
-  server: arn:aws:eks:ap-northeast-2:987622176301:cluster/emr-platform-prod
+  server: arn:aws:eks:ap-northeast-2:642323425230:cluster/emr-platform-prod
   project: default

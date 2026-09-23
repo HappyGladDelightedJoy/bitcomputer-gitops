@@ -14,7 +14,7 @@ spec:
   project: default
 
   source:
-    repoURL: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/karpenter
+    repoURL: 642323425230.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/karpenter
     chart: karpenter
     targetRevision: 1.14.1
     helm:
@@ -30,10 +30,10 @@ spec:
           isolatedVPC: true
         serviceAccount:
           annotations:
-            eks.amazonaws.com/role-arn: arn:aws:iam::987622176301:role/emr-platform-prod-karpenter-controller
+            eks.amazonaws.com/role-arn: arn:aws:iam::642323425230:role/emr-platform-prod-karpenter-controller
         controller:
           image:
-            repository: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/karpenter/controller
+            repository: 642323425230.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/karpenter/controller
             tag: "1.14.1"
             # 차트 기본값은 업스트림 이미지의 digest 를 tag 뒤에 붙인다. 미러는
             # docker pull/push 를 거치며 매니페스트가 바뀌어 digest 가 다르다 -

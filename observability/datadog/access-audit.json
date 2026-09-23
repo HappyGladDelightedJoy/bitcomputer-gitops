@@ -82,12 +82,12 @@
               {
                 "data_source": "metrics",
                 "name": "i",
-                "query": "sum:emr.logs.cloud_trail_iam_write{aws_account:987622176301}.as_count()"
+                "query": "sum:emr.logs.cloud_trail_iam_write{aws_account:642323425230}.as_count()"
               },
               {
                 "data_source": "metrics",
                 "name": "n",
-                "query": "sum:emr.logs.cloud_trail_network_security_change{aws_account:987622176301}.as_count()"
+                "query": "sum:emr.logs.cloud_trail_network_security_change{aws_account:642323425230}.as_count()"
               }
             ],
             "response_format": "timeseries"
@@ -153,7 +153,7 @@
                       "aggregator": "sum",
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:emr.logs.cloud_trail_access_denied{aws_account:987622176301}.as_count()"
+                      "query": "sum:emr.logs.cloud_trail_access_denied{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "scalar"
@@ -214,7 +214,7 @@
                       "aggregator": "sum",
                       "data_source": "metrics",
                       "name": "f",
-                      "query": "sum:emr.logs.eks_audit_forbidden{aws_account:987622176301}.as_count()"
+                      "query": "sum:emr.logs.eks_audit_forbidden{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "scalar"
@@ -266,7 +266,7 @@
                       "aggregator": "sum",
                       "data_source": "metrics",
                       "name": "i",
-                      "query": "sum:emr.logs.cloud_trail_iam_write{aws_account:987622176301}.as_count()"
+                      "query": "sum:emr.logs.cloud_trail_iam_write{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "scalar"
@@ -318,7 +318,7 @@
                       "aggregator": "sum",
                       "data_source": "metrics",
                       "name": "n",
-                      "query": "sum:emr.logs.cloud_trail_network_security_change{aws_account:987622176301}.as_count()"
+                      "query": "sum:emr.logs.cloud_trail_network_security_change{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "scalar"
@@ -364,7 +364,7 @@
                       "aggregator": "sum",
                       "data_source": "metrics",
                       "name": "k",
-                      "query": "sum:aws.firehose.kmskey_access_denied{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.firehose.kmskey_access_denied{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "scalar"
@@ -410,7 +410,7 @@
                       "aggregator": "sum",
                       "data_source": "metrics",
                       "name": "s",
-                      "query": "sum:aws.firehose.secrets_manager_access_denied_exception{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.firehose.secrets_manager_access_denied_exception{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "scalar"
@@ -464,7 +464,7 @@
                     {
                       "data_source": "metrics",
                       "name": "query1",
-                      "query": "sum:emr.logs.cloud_trail_access_denied{aws_account:987622176301}.as_count()"
+                      "query": "sum:emr.logs.cloud_trail_access_denied{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "timeseries"
@@ -502,7 +502,7 @@
                     {
                       "data_source": "metrics",
                       "name": "i",
-                      "query": "sum:emr.logs.cloud_trail_iam_write{aws_account:987622176301}.as_count()"
+                      "query": "sum:emr.logs.cloud_trail_iam_write{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "timeseries"
@@ -540,7 +540,7 @@
                     {
                       "data_source": "metrics",
                       "name": "n",
-                      "query": "sum:emr.logs.cloud_trail_network_security_change{aws_account:987622176301}.as_count()"
+                      "query": "sum:emr.logs.cloud_trail_network_security_change{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "timeseries"
@@ -609,17 +609,17 @@
                     {
                       "data_source": "metrics",
                       "name": "f",
-                      "query": "sum:emr.logs.eks_audit_forbidden{aws_account:987622176301}.as_count()"
+                      "query": "sum:emr.logs.eks_audit_forbidden{aws_account:642323425230}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "af",
-                      "query": "sum:emr.logs.eks_authenticator_failure{aws_account:987622176301}.as_count()"
+                      "query": "sum:emr.logs.eks_authenticator_failure{aws_account:642323425230}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "sg",
-                      "query": "sum:emr.logs.eks_secret_get{aws_account:987622176301}.as_count()"
+                      "query": "sum:emr.logs.eks_secret_get{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "timeseries"
@@ -661,17 +661,17 @@
                     {
                       "data_source": "metrics",
                       "name": "c4",
-                      "query": "sum:aws.eks.apiserver_request_total_4xx{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.eks.apiserver_request_total_4xx{aws_account:642323425230}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "c5",
-                      "query": "sum:aws.eks.apiserver_request_total_5xx{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.eks.apiserver_request_total_5xx{aws_account:642323425230}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "c429",
-                      "query": "sum:aws.eks.apiserver_request_total_429{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.eks.apiserver_request_total_429{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "timeseries"
@@ -725,32 +725,32 @@
                     {
                       "data_source": "metrics",
                       "name": "g",
-                      "query": "avg:aws.eks.apiserver_request_duration_seconds_get_p99{aws_account:987622176301}"
+                      "query": "avg:aws.eks.apiserver_request_duration_seconds_get_p99{aws_account:642323425230}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "l",
-                      "query": "avg:aws.eks.apiserver_request_duration_seconds_list_p99{aws_account:987622176301}"
+                      "query": "avg:aws.eks.apiserver_request_duration_seconds_list_p99{aws_account:642323425230}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "p",
-                      "query": "avg:aws.eks.apiserver_request_duration_seconds_post_p99{aws_account:987622176301}"
+                      "query": "avg:aws.eks.apiserver_request_duration_seconds_post_p99{aws_account:642323425230}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "pu",
-                      "query": "avg:aws.eks.apiserver_request_duration_seconds_put_p99{aws_account:987622176301}"
+                      "query": "avg:aws.eks.apiserver_request_duration_seconds_put_p99{aws_account:642323425230}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "pa",
-                      "query": "avg:aws.eks.apiserver_request_duration_seconds_patch_p99{aws_account:987622176301}"
+                      "query": "avg:aws.eks.apiserver_request_duration_seconds_patch_p99{aws_account:642323425230}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "d",
-                      "query": "avg:aws.eks.apiserver_request_duration_seconds_delete_p99{aws_account:987622176301}"
+                      "query": "avg:aws.eks.apiserver_request_duration_seconds_delete_p99{aws_account:642323425230}"
                     }
                   ],
                   "response_format": "timeseries"
@@ -799,7 +799,7 @@
                     {
                       "data_source": "metrics",
                       "name": "k",
-                      "query": "sum:aws.kms.successful_request{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.kms.successful_request{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "timeseries"
@@ -845,22 +845,22 @@
                     {
                       "data_source": "metrics",
                       "name": "ad",
-                      "query": "sum:aws.firehose.kmskey_access_denied{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.firehose.kmskey_access_denied{aws_account:642323425230}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "dis",
-                      "query": "sum:aws.firehose.kmskey_disabled{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.firehose.kmskey_disabled{aws_account:642323425230}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "inv",
-                      "query": "sum:aws.firehose.kmskey_invalid_state{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.firehose.kmskey_invalid_state{aws_account:642323425230}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "nf",
-                      "query": "sum:aws.firehose.kmskey_not_found{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.firehose.kmskey_not_found{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "timeseries"
@@ -892,7 +892,7 @@
                     {
                       "data_source": "metrics",
                       "name": "s",
-                      "query": "sum:aws.firehose.secrets_manager_access_denied_exception{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.firehose.secrets_manager_access_denied_exception{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "timeseries"
@@ -965,7 +965,7 @@
                     {
                       "data_source": "metrics",
                       "name": "s",
-                      "query": "sum:emr.logs.ssm_session_start{aws_account:987622176301}.as_count()"
+                      "query": "sum:emr.logs.ssm_session_start{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "timeseries"
@@ -1003,7 +1003,7 @@
                     {
                       "data_source": "metrics",
                       "name": "r",
-                      "query": "sum:emr.logs.vpc_flow_reject{aws_account:987622176301}.as_count()"
+                      "query": "sum:emr.logs.vpc_flow_reject{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "timeseries"
@@ -1052,17 +1052,17 @@
                     {
                       "data_source": "metrics",
                       "name": "d",
-                      "query": "sum:aws.privatelinkendpoints.packets_dropped{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.privatelinkendpoints.packets_dropped{aws_account:642323425230}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "rst",
-                      "query": "sum:aws.privatelinkendpoints.rst_packets_received{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.privatelinkendpoints.rst_packets_received{aws_account:642323425230}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "query2",
-                      "query": "sum:aws.privatelinkendpoints.active_connections{aws_account:987622176301}.weighted()"
+                      "query": "sum:aws.privatelinkendpoints.active_connections{aws_account:642323425230}.weighted()"
                     }
                   ],
                   "response_format": "timeseries",
@@ -1113,22 +1113,22 @@
                     {
                       "data_source": "metrics",
                       "name": "auth",
-                      "query": "sum:aws.elasticache.authentication_failures{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.elasticache.authentication_failures{aws_account:642323425230}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "cmd",
-                      "query": "sum:aws.elasticache.command_authorization_failures{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.elasticache.command_authorization_failures{aws_account:642323425230}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "key",
-                      "query": "sum:aws.elasticache.key_authorization_failures{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.elasticache.key_authorization_failures{aws_account:642323425230}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "ch",
-                      "query": "sum:aws.elasticache.channel_authorization_failures{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.elasticache.channel_authorization_failures{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "timeseries"

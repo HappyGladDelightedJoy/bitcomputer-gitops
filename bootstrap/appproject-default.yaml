@@ -20,7 +20,7 @@ spec:
   sourceRepos:
     - "*"
   destinations:
-    - server: arn:aws:eks:ap-northeast-2:987622176301:cluster/emr-platform-prod
+    - server: arn:aws:eks:ap-northeast-2:642323425230:cluster/emr-platform-prod
       namespace: "*"
     - name: in-cluster
       namespace: "*"

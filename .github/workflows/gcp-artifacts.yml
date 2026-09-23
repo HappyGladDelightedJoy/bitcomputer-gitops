@@ -4,7 +4,7 @@ on:
   pull_request:
     paths: ['charts/emr-gcp-dr/**', 'gcp/**', 'envs/gcp-dr/**', 'platform/gcp/**', '.github/workflows/gcp-artifacts.yml']
   push:
-    branches: [main]
+    branches: [release]
     paths: ['charts/emr-gcp-dr/**', 'gcp/**', 'envs/gcp-dr/**', 'platform/gcp/**', '.github/workflows/gcp-artifacts.yml']
   workflow_dispatch:
     inputs:

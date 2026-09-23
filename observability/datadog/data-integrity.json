@@ -203,19 +203,19 @@
                       "aggregator": "sum",
                       "data_source": "metrics",
                       "name": "ue",
-                      "query": "sum:aws.healthlake.user_errors{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.healthlake.user_errors{aws_account:642323425230}.as_count()"
                     },
                     {
                       "aggregator": "sum",
                       "data_source": "metrics",
                       "name": "se",
-                      "query": "sum:aws.healthlake.server_errors{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.healthlake.server_errors{aws_account:642323425230}.as_count()"
                     },
                     {
                       "aggregator": "sum",
                       "data_source": "metrics",
                       "name": "tot",
-                      "query": "sum:aws.healthlake.call_count{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.healthlake.call_count{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "scalar"
@@ -952,12 +952,12 @@
                     {
                       "data_source": "metrics",
                       "name": "ok",
-                      "query": "sum:aws.healthlake.successful_requests{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.healthlake.successful_requests{aws_account:642323425230}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "tot",
-                      "query": "sum:aws.healthlake.call_count{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.healthlake.call_count{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "timeseries"
@@ -975,7 +975,7 @@
                     {
                       "data_source": "metrics",
                       "name": "t",
-                      "query": "sum:aws.healthlake.throttled_requests{aws_account:987622176301}.as_count()"
+                      "query": "sum:aws.healthlake.throttled_requests{aws_account:642323425230}.as_count()"
                     }
                   ],
                   "response_format": "timeseries"
@@ -1013,12 +1013,12 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:aws.healthlake.latency{aws_account:987622176301}"
+                      "query": "avg:aws.healthlake.latency{aws_account:642323425230}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "p",
-                      "query": "avg:aws.healthlake.latency.p90{aws_account:987622176301}"
+                      "query": "avg:aws.healthlake.latency.p90{aws_account:642323425230}"
                     }
                   ],
                   "response_format": "timeseries"

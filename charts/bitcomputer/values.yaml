@@ -6,7 +6,7 @@
 global:
   # ECR. 모든 apps.*.image.repository · arangodb.image.repository · seed 이미지가
   # 이 레지스트리 아래에 있다고 가정한다(bitcomputer.image 헬퍼 참고).
-  registry: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com
+  registry: 642323425230.dkr.ecr.ap-northeast-2.amazonaws.com
   # sha 태그는 불변이라 다시 당길 이유가 없다. PoC 는 :poc 가 가변이라 Always 를
   # 썼다 - prod 는 그 대가를 치를 필요가 없다.
   imagePullPolicy: IfNotPresent

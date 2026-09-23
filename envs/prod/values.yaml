@@ -43,10 +43,10 @@ config:
 externalSecrets:
   rds:
     # 테라폼 output rds_master_user_secret_arn
-    secretArn: "arn:aws:secretsmanager:ap-northeast-2:987622176301:secret:rds!db-4f68f543-332e-4690-9a2e-17e5d89257f3-17RQXU"
+    secretArn: "arn:aws:secretsmanager:ap-northeast-2:642323425230:secret:rds!db-4f68f543-332e-4690-9a2e-17e5d89257f3-17RQXU"
   mq:
     # 테라폼 output mq_secret_arn
-    secretArn: "arn:aws:secretsmanager:ap-northeast-2:987622176301:secret:emr-platform-prod/amazonmq-lz8ke4"
+    secretArn: "arn:aws:secretsmanager:ap-northeast-2:642323425230:secret:emr-platform-prod/amazonmq-lz8ke4"
 
 storage:
   efs:
@@ -60,8 +60,8 @@ storage:
 serviceAccounts:
   llmGateway:
     # eksctl cluster-prod.yaml 의 llm-gateway serviceAccounts 블록이 만드는
-    # 역할의 ARN. 계정 987622176301 고정(설계 문서 1.10 절).
-    roleArn: "arn:aws:iam::987622176301:role/eksctl-emr-platform-prod-addon-iamserviceacco-Role1-aimeSZFfqvk2"
+    # 역할의 ARN. 계정 642323425230 고정(설계 문서 1.10 절).
+    roleArn: "arn:aws:iam::642323425230:role/eksctl-emr-platform-prod-addon-iamserviceacco-Role1-aimeSZFfqvk2"
 
 # 이미지 태그. 지금은 손으로 올린다(설계 문서 2.5 절 - 앱 레포 CI 가 이 파일을
 # 자동으로 bump 하는 것은 이번 범위 밖). sha-<커밋7> 형식을 쓴다 - latest 는

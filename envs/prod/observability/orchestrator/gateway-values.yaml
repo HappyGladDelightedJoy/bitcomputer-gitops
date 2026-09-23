@@ -3,7 +3,7 @@
 mode: deployment
 fullnameOverride: otel-orchestrator-gateway
 image:
-  repository: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/otel-collector-contrib
+  repository: 642323425230.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/otel-collector-contrib
   tag: "0.160.0-hostmap.1"
 command:
   name: otelcol-orchestrator

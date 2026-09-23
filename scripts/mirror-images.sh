@@ -15,7 +15,7 @@
 set -euo pipefail
 
 : "${AWS_REGION:=ap-northeast-2}"
-: "${AWS_ACCOUNT_ID:=987622176301}"
+: "${AWS_ACCOUNT_ID:=642323425230}"
 ECR_HOST="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
 
 # ---- 버전 (여기 한 곳만 고친다) ----------------------------------------

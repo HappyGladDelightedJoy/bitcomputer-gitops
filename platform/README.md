@@ -49,7 +49,7 @@ ConfigMap `otel-db` 의 `OTEL_DB_HOST` 는 infra `gitops_values.py` 가 맞춘�
 
 `karpenter` Application 의 `serviceAccount.annotations.eks.amazonaws.com/role-arn`
 은 테라폼 `modules/45-karpenter` output(`karpenter_controller_role_arn`)이
-설계 계약대로 `arn:aws:iam::987622176301:role/emr-platform-prod-karpenter-controller`
+설계 계약대로 `arn:aws:iam::642323425230:role/emr-platform-prod-karpenter-controller`
 로 고정 이름이라 이미 채워져 있다 — 이름이 바뀌면 여기도 같이 바꾼다.
 
 ## 미러 갱신

@@ -13,7 +13,7 @@ fullnameOverride: otel-cluster
 
 # check-mirror-versions.sh 가 이 파일의 첫 "tag:" 줄을 읽는다. image 블록을 맨 위에 둔다.
 image:
-  repository: 987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/otel-collector-contrib
+  repository: 642323425230.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/otel-collector-contrib
   tag: "0.160.0"
 command:
   name: otelcol-contrib

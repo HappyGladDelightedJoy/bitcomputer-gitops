@@ -25,7 +25,7 @@ DOCKER = os.environ.get("DOCKER_BINARY", "docker")
 COMPONENTS = ("gateway", "node", "cluster")
 UPSTREAM_CHART = "oci://ghcr.io/open-telemetry/opentelemetry-helm-charts/opentelemetry-collector"
 UPSTREAM_IMAGE = "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib"
-MIRROR_IMAGE = "987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/otel-collector-contrib"
+MIRROR_IMAGE = "642323425230.dkr.ecr.ap-northeast-2.amazonaws.com/emr/mirror/otel-collector-contrib"
 GATEWAY_ENDPOINT = "otel-gateway.observability.svc.cluster.local:4317"
 
 # contrib 0.160.0 에서 이름이 바뀐 컴포넌트. 옛 이름은 경고와 함께 아직 동작하지만 쓰지 않는다.

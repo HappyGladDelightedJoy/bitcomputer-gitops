@@ -2,7 +2,7 @@
 name: orchestrator
 on:
   pull_request:
-    branches: [main]
+    branches: [release]
     paths:
       - collectors/orchestrator/**
       - envs/prod/observability/orchestrator/**
@@ -88,10 +88,10 @@ jobs:
             --chart "$OTEL_COLLECTOR_CHART" --gateway-image emr-orchestrator:test
           python3 tests/runtime_orchestrator.py --binary collectors/orchestrator/.build/dist/otelcol-orchestrator
       - name: 게시용 검증 이미지 보존
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release' && inputs.publish
         run: docker save emr-orchestrator:test -o "$RUNNER_TEMP/orchestrator-image.tar"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release' && inputs.publish
         with:
           name: orchestrator-image
           path: ${{ runner.temp }}/orchestrator-image.tar
@@ -99,7 +99,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: verify
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release' && inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -112,7 +112,7 @@ jobs:
           path: ${{ runner.temp }}
       - name: 게시 역할 확인
         env:
-          ROLE_ARN: ${{ vars.AWS_MIRROR_ROLE_ARN }}
+          ROLE_ARN: ${{ vars.RELEASE_AWS_MIRROR_ROLE_ARN }}
         run: |
           if [ -z "$ROLE_ARN" ]; then
             echo '::error::AWS_MIRROR_ROLE_ARN이 없어 게시할 수 없습니다.'
@@ -120,7 +120,7 @@ jobs:
           fi
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
         with:
-          role-to-assume: ${{ vars.AWS_MIRROR_ROLE_ARN }}
+          role-to-assume: ${{ vars.RELEASE_AWS_MIRROR_ROLE_ARN }}
           aws-region: ap-northeast-2
           role-session-name: orchestrator-${{ github.run_id }}
       - name: 검증된 이미지 게시·기존 태그 원본 대조
@@ -131,7 +131,7 @@ jobs:
         run: |
           set -euo pipefail
           account="$(aws sts get-caller-identity --query Account --output text)"
-          [ "$account" = 987622176301 ] || { echo '::error::대상 AWS 계정이 다릅니다.'; exit 1; }
+          [ "$account" = 642323425230 ] || { echo '::error::대상 AWS 계정이 다릅니다.'; exit 1; }
           registry="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
           repository=emr/mirror/otel-collector-contrib
           image="$registry/$repository:$VERSION"

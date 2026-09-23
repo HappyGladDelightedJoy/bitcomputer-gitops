@@ -8,7 +8,7 @@ name: chart
 
 on:
   pull_request:
-    branches: [main]
+    branches: [release]
     paths:
       - "charts/**"
       - "argocd/**"
@@ -20,7 +20,7 @@ on:
       - ".github/workflows/chart.yml"
       - ".github/workflows/mirror.yml"
   push:
-    branches: [main]
+    branches: [release]
     tags: ["chart-v*"]
     paths:
       - "charts/**"
@@ -161,7 +161,7 @@ jobs:
     # 트리거에 맡기면 태그는 생기는데 차트가 ECR 에 영원히 안 올라간다.
     if: >-
       startsWith(github.ref, 'refs/tags/chart-v')
-      || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      || (github.event_name == 'push' && github.ref == 'refs/heads/release')
     runs-on: ubuntu-latest
     permissions:
       # main 경로에서 chart-v* 태그를 만든다. 태그 외의 ref 는 쓰지 않는다.
@@ -181,14 +181,14 @@ jobs:
       - id: plan
         name: 발행 대상 판별
         env:
-          ROLE_ARN: ${{ vars.AWS_GITOPS_ROLE_ARN }}
+          ROLE_ARN: ${{ vars.RELEASE_AWS_GITOPS_ROLE_ARN }}
         run: |
           set -euo pipefail
           version="$(awk '$1 == "version:" { print $2; exit }' charts/bitcomputer/Chart.yaml)"
           [ -n "$version" ] || { echo "::error::Chart.yaml 에서 version 을 읽지 못했다"; exit 1; }
 
           if [ -z "$ROLE_ARN" ]; then
-            echo "::notice::publish NOT_RUN - vars.AWS_GITOPS_ROLE_ARN 미설정. 태그도 만들지 않는다."
+            echo "::notice::publish NOT_RUN - vars.RELEASE_AWS_GITOPS_ROLE_ARN 미설정. 태그도 만들지 않는다."
             echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -227,7 +227,7 @@ jobs:
         if: steps.plan.outputs.publish == 'true'
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
         with:
-          role-to-assume: ${{ vars.AWS_GITOPS_ROLE_ARN }}
+          role-to-assume: ${{ vars.RELEASE_AWS_GITOPS_ROLE_ARN }}
           aws-region: ap-northeast-2
 
       - name: ECR 로그인 (OCI 헬름 레지스트리)
@@ -244,7 +244,7 @@ jobs:
         if: steps.plan.outputs.publish == 'true'
         run: |
           pkg="$(ls bitcomputer-*.tgz)"
-          helm push "${pkg}" oci://987622176301.dkr.ecr.ap-northeast-2.amazonaws.com/emr/charts
+          helm push "${pkg}" oci://642323425230.dkr.ecr.ap-northeast-2.amazonaws.com/emr/charts
 
       # 발행이 끝난 뒤에 태그를 만든다. 순서를 뒤집으면 push 가 실패했을 때
       # 태그만 남아 그 버전이 다시는 발행되지 않는다.
