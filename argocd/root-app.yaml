@@ -27,7 +27,7 @@ spec:
   project: default
 
   source:
-    repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/642323425230/ap-northeast-2/80f78d12-22d3-4e1a-b002-be74d8d5877e/HappyGladDelightedJoy/bitcomputer-gitops.git
+    repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/642323425230/ap-northeast-2/6c5b3f69-d329-4a60-93c2-5d414e21a829/HappyGladDelightedJoy/bitcomputer-gitops.git
     targetRevision: release
     path: argocd
 
