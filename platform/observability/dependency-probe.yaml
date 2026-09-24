@@ -205,7 +205,7 @@ spec:
         - name: probe
           # Reuse the already deployed ECR image's Python, pika, OTLP gRPC libraries.
           # Override CMD: never start the validation worker or consume business jobs.
-          image: 642323425230.dkr.ecr.ap-northeast-2.amazonaws.com/emr/validation-agent:sha-d0d80f4
+          image: 642323425230.dkr.ecr.ap-northeast-2.amazonaws.com/emr/validation-agent:sha-6f98d72
           command: [python, /probe/probe.py]
           securityContext:
             allowPrivilegeEscalation: false
