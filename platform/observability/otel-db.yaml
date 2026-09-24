@@ -7,4 +7,4 @@ metadata:
   namespace: observability
 data:
   # 테라폼 output rds_address. 재구축 때 infra scripts/gitops_values.py 가 맞춘다.
-  OTEL_DB_HOST: "emr-platform-prod-rds.cdmawa6egx1q.ap-northeast-2.rds.amazonaws.com"
+  OTEL_DB_HOST: "emr-platform-prod-rds.c00qruonptog.ap-northeast-2.rds.amazonaws.com"
