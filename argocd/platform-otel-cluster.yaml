@@ -25,7 +25,7 @@ spec:
       helm:
         valueFiles:
           - $values/envs/prod/observability/cluster-values.yaml
-    - repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/642323425230/ap-northeast-2/6c5b3f69-d329-4a60-93c2-5d414e21a829/HappyGladDelightedJoy/bitcomputer-gitops.git
+    - repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/642323425230/ap-northeast-2/03844ca2-f477-49c5-8d55-d99697653788/HappyGladDelightedJoy/bitcomputer-gitops.git
       targetRevision: release
       ref: values
 
