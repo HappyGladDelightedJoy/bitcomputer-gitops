@@ -21,7 +21,7 @@ spec:
   project: default
 
   source:
-    repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/642323425230/ap-northeast-2/6c5b3f69-d329-4a60-93c2-5d414e21a829/HappyGladDelightedJoy/bitcomputer-gitops.git
+    repoURL: https://codeconnections.ap-northeast-2.amazonaws.com/git-http/642323425230/ap-northeast-2/03844ca2-f477-49c5-8d55-d99697653788/HappyGladDelightedJoy/bitcomputer-gitops.git
     targetRevision: release
     # argocd/ 안의 Application 들(플랫폼 컴포넌트 + bitcomputer + 이 root 자신)을
     # 통째로 관리한다. 환경 승격은 여기가 아니라 envs/prod/values.yaml 과

@@ -24,8 +24,8 @@ config:
   # 테라폼 output redis_primary_endpoint
   REDIS_HOST: "emr-platform-prod-redis.sbdgls.ng.0001.apn2.cache.amazonaws.com"
   # 테라폼 output mq_amqps_endpoint (호스트만, 포트는 5671 고정 - values.yaml)
-  RABBITMQ_HOST: "b-ee2bb188-396e-4d43-8df3-45e1191f6222.mq.ap-northeast-2.on.aws"
-  SPRING_RABBITMQ_HOST: "b-ee2bb188-396e-4d43-8df3-45e1191f6222.mq.ap-northeast-2.on.aws"
+  RABBITMQ_HOST: "b-a95904f8-d654-4ee4-9597-b6c53c6c629d.mq.ap-northeast-2.on.aws"
+  SPRING_RABBITMQ_HOST: "b-a95904f8-d654-4ee4-9597-b6c53c6c629d.mq.ap-northeast-2.on.aws"
   # 브라우저가 실제로 쓰는 주소만 적는다. 차트 기본값 "*" 는 allowCredentials=true 와
   # 조합이 안 된다(Spring 이 예외를 던져 브라우저 요청이 전부 401). 파드는 ALB 에서
   # http 로 받으므로 https Origin 을 교차 출처로 보기 때문에 명시가 필요하다.
@@ -43,25 +43,25 @@ config:
 externalSecrets:
   rds:
     # 테라폼 output rds_master_user_secret_arn
-    secretArn: "arn:aws:secretsmanager:ap-northeast-2:642323425230:secret:rds!db-e5352179-ccce-49a5-934b-cd5ee8d8cdbf-y3nrXB"
+    secretArn: "arn:aws:secretsmanager:ap-northeast-2:642323425230:secret:rds!db-b347f345-3258-4d01-b2fb-fb0ada78d7bd-nqhOfv"
   mq:
     # 테라폼 output mq_secret_arn
-    secretArn: "arn:aws:secretsmanager:ap-northeast-2:642323425230:secret:emr-platform-prod/amazonmq-M2oejt"
+    secretArn: "arn:aws:secretsmanager:ap-northeast-2:642323425230:secret:emr-platform-prod/amazonmq-2l9zwB"
 
 storage:
   efs:
     # 테라폼 output efs_id
-    fileSystemId: "fs-084af68055a722579"
+    fileSystemId: "fs-00d93870c94d293e0"
     # 다음 AWS 구축의 Terraform handoff가 고정 경로 Access Point를 채운다.
     accessPoints:
-      images: "fsap-074a4eb7098af11f3"
-      certificates: "fsap-0b6065fdda11f26fe"
+      images: "fsap-0812bf0deaa070553"
+      certificates: "fsap-059abe0ab30e9405e"
 
 serviceAccounts:
   llmGateway:
     # eksctl cluster-prod.yaml 의 llm-gateway serviceAccounts 블록이 만드는
     # 역할의 ARN. 계정 642323425230 고정(설계 문서 1.10 절).
-    roleArn: "arn:aws:iam::642323425230:role/eksctl-emr-platform-prod-addon-iamserviceacco-Role1-SYBJ2vjk5ZHL"
+    roleArn: "arn:aws:iam::642323425230:role/eksctl-emr-platform-prod-addon-iamserviceacco-Role1-bMXyTfgcN2Mr"
 
 # 이미지 태그. 지금은 손으로 올린다(설계 문서 2.5 절 - 앱 레포 CI 가 이 파일을
 # 자동으로 bump 하는 것은 이번 범위 밖). sha-<커밋7> 형식을 쓴다 - latest 는
